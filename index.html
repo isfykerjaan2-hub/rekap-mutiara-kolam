@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#146c43" />
+  <title>Rekap Penjualan — Mutiara Kolam</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="stylesheet" href="./css/styles.css" />
+  <!-- Pinned libraries for Supabase & ExcelJS -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-logo" aria-hidden="true">MK</div>
+          <div>
+            <h1 class="brand-title">Mutiara Kolam</h1>
+            <p class="brand-subtitle">Rekap Order WhatsApp &amp; Laporan Omzet</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <span id="connection-badge" class="badge badge-neutral">Menghubungkan...</span>
+          <button id="btn-auth-status" type="button" class="btn btn-sm btn-outline hidden">
+            Keluar (<span id="auth-user-label"></span>)
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="nav-tabs" aria-label="Menu Utama">
+        <button type="button" class="nav-tab active" data-tab="input">
+          <span class="tab-icon">+</span> Input Order WA
+        </button>
+        <button type="button" class="nav-tab" data-tab="rekap">
+          <span class="tab-icon">≡</span> Rekap &amp; Export
+          <span id="lock-indicator" class="lock-pill" title="Perlu Login">🔒</span>
+        </button>
+        <button type="button" class="nav-tab" data-tab="settings">
+          <span class="tab-icon">⚙</span> Pengaturan
+        </button>
+      </nav>
+    </header>
+
+    <main class="main-content">
+      <!-- Toast / Alert Container -->
+      <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+      <!-- ==================== TAB 1: INPUT ORDER (TANPA LOGIN) ==================== -->
+      <section id="tab-input" class="tab-panel active">
+        <div class="grid-input-layout">
+          <!-- Form Paste Chat -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Form Input Order Chat WhatsApp</h2>
+                <p class="card-desc">Pilih admin, tanggal order, lalu tempel chat WA dari pembeli.</p>
+              </div>
+              <div class="btn-group">
+                <button type="button" id="btn-load-sample" class="btn btn-xs btn-ghost">Isi Contoh</button>
+                <button type="button" id="btn-clear-chat" class="btn btn-xs btn-ghost">Reset</button>
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="input-admin">User Admin <span class="req">*</span></label>
+                <select id="input-admin" required>
+                  <option value="">Memuat daftar admin...</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="input-date">Tanggal Order <span class="req">*</span></label>
+                <input type="date" id="input-date" required />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="input-chat">Chat WhatsApp <span class="req">*</span></label>
+              <textarea
+                id="input-chat"
+                rows="11"
+                placeholder="Tempel (paste) format chat order dari WhatsApp di sini...&#10;&#10;Contoh:&#10;Nama: HERI PRIBADI&#10;No Hp aktif:+62 857-5562-5026&#10;Alamat : ...&#10;D1,5T1+ONGKIR=320RIBU COD"
+              ></textarea>
+            </div>
+
+            <div class="form-actions">
+              <button type="button" id="btn-parse-chat" class="btn btn-primary btn-block-mobile">
+                Proses &amp; Cek Preview
+              </button>
+            </div>
+          </div>
+
+          <!-- Preview & Koreksi Hasil Parsing -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Preview Data Terbaca</h2>
+                <p class="card-desc">Periksa atau lengkapi hasil pembacaan sebelum disimpan.</p>
+              </div>
+              <span id="parse-status-badge" class="badge badge-neutral">Belum diproses</span>
+            </div>
+
+            <div id="poster-alert" class="alert alert-info hidden"></div>
+
+            <form id="preview-form" class="preview-form">
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="pv-name">Nama Pemesan <span class="req">*</span></label>
+                  <input type="text" id="pv-name" required />
+                </div>
+                <div class="form-group">
+                  <label for="pv-phone">Nomor HP</label>
+                  <input type="text" id="pv-phone" placeholder="081234567890" />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="pv-street">Nama Jalan / Dusun / RT / RW</label>
+                <input type="text" id="pv-street" placeholder="Contoh: Jl. Sultan Agung III No. 1A RT 01 RW 03" />
+              </div>
+
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="pv-village">Kelurahan / Desa</label>
+                  <input type="text" id="pv-village" placeholder="Contoh: Ketanon" />
+                </div>
+                <div class="form-group">
+                  <label for="pv-district">Kecamatan</label>
+                  <input type="text" id="pv-district" placeholder="Contoh: Kedungwaru" />
+                </div>
+              </div>
+
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="pv-city">Kabupaten / Kota</label>
+                  <input type="text" id="pv-city" placeholder="Contoh: Tulungagung" />
+                </div>
+                <div class="form-group">
+                  <label for="pv-province">Provinsi</label>
+                  <input type="text" id="pv-province" list="province-datalist" placeholder="Contoh: Jawa Timur" />
+                  <datalist id="province-datalist"></datalist>
+                </div>
+              </div>
+
+              <div class="form-row-3">
+                <div class="form-group span-2-on-desktop">
+                  <label for="pv-pool-spec">Kolam Diorder <span class="req">*</span></label>
+                  <input type="text" id="pv-pool-spec" placeholder="Contoh: D1,5T80 atau D1T120 + D80T50" required />
+                </div>
+                <div class="form-group">
+                  <label for="pv-pool-qty">Jumlah Kolam <span class="req">*</span></label>
+                  <input type="number" id="pv-pool-qty" min="1" value="1" required />
+                </div>
+              </div>
+
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="pv-pool-price">
+                    Harga Kolam (Rp)
+                    <small class="hint">Tanpa ongkir &amp; di luar mur/sok drat</small>
+                  </label>
+                  <input type="number" id="pv-pool-price" min="0" step="1000" value="0" required />
+                </div>
+                <div class="form-group">
+                  <label for="pv-extra-fee">
+                    Tambahan Aksesoris (Rp)
+                    <small class="hint">Mur drat / sok drat (di luar omzet kolam)</small>
+                  </label>
+                  <input type="number" id="pv-extra-fee" min="0" step="1000" value="0" />
+                </div>
+              </div>
+
+              <div class="form-row-3">
+                <div class="form-group">
+                  <label for="pv-shipping-paid">Ongkir Pembeli (Rp)</label>
+                  <input type="number" id="pv-shipping-paid" min="0" step="1000" value="0" />
+                </div>
+                <div class="form-group">
+                  <label for="pv-total-cost">Total Biaya (Rp)</label>
+                  <input type="number" id="pv-total-cost" min="0" step="1000" value="0" />
+                </div>
+                <div class="form-group">
+                  <label for="pv-payment">Metode Pembayaran</label>
+                  <select id="pv-payment">
+                    <option value="COD">COD</option>
+                    <option value="Transfer">Transfer</option>
+                    <option value="Ambil Sendiri">Ambil Sendiri</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Subsidi Ongkir Box -->
+              <div class="subsidy-box">
+                <div class="subsidy-box-head">
+                  <strong>Potongan / Diskon Ongkir (Hitung Subsidi)</strong>
+                  <span id="pv-subsidy-preview" class="badge badge-warning">Subsidi: Rp0</span>
+                </div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="pv-discount-type">Jenis Diskon Ongkir</label>
+                    <select id="pv-discount-type">
+                      <option value="none">Tidak Ada Potongan</option>
+                      <option value="free">Gratis Ongkir (100%)</option>
+                      <option value="discount_50">Diskon Ongkir 50%</option>
+                      <option value="fixed_cut">Potongan Nominal (&gt; Rp10.000)</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="pv-discount-amount">
+                      Nominal Ongkir Asli / Potongan (Rp)
+                      <small class="hint" id="pv-discount-hint">Isi 0 jika tidak ada</small>
+                    </label>
+                    <input type="number" id="pv-discount-amount" min="0" step="1000" value="0" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="pv-notes">Keterangan</label>
+                <textarea id="pv-notes" rows="2" placeholder="Catatan warna, mur drat, nota kosong, no cadangan, info ongkir..."></textarea>
+              </div>
+
+              <input type="hidden" id="pv-poster-price" value="0" />
+
+              <div class="form-actions">
+                <button type="submit" id="btn-save-order" class="btn btn-success btn-lg btn-block">
+                  Simpan Order ke Cloud
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: REKAP & EXPORT (WAJIB LOGIN) ==================== -->
+      <section id="tab-rekap" class="tab-panel">
+        <!-- Login Gate -->
+        <div id="rekap-login-gate" class="login-gate">
+          <div class="card login-card">
+            <h2 class="card-title">Login Rekap Penjualan</h2>
+            <p class="card-desc">
+              Akses data lengkap, perhitungan omzet, edit order, dan download Excel khusus untuk akun terdaftar.
+            </p>
+            <form id="login-form">
+              <div class="form-group">
+                <label for="login-username">Username atau Email</label>
+                <input type="text" id="login-username" autocomplete="username" placeholder="Contoh: sehin atau admin@email.com" required />
+              </div>
+              <div class="form-group">
+                <label for="login-password">Password</label>
+                <input type="password" id="login-password" autocomplete="current-password" required />
+              </div>
+              <div id="login-error" class="alert alert-danger hidden"></div>
+              <button type="submit" id="btn-login" class="btn btn-primary btn-block">Masuk ke Rekap Penjualan</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Authenticated Rekap View -->
+        <div id="rekap-workspace" class="hidden">
+          <!-- Filter & Export Toolbar -->
+          <div class="card filter-card">
+            <div class="filter-grid">
+              <div class="form-group">
+                <label for="filter-year">Tahun</label>
+                <select id="filter-year"></select>
+              </div>
+              <div class="form-group">
+                <label for="filter-month">Bulan</label>
+                <select id="filter-month">
+                  <option value="all">Semua Bulan</option>
+                  <option value="01">Januari</option>
+                  <option value="02">Februari</option>
+                  <option value="03">Maret</option>
+                  <option value="04">April</option>
+                  <option value="05">Mei</option>
+                  <option value="06">Juni</option>
+                  <option value="07">Juli</option>
+                  <option value="08">Agustus</option>
+                  <option value="09">September</option>
+                  <option value="10">Oktober</option>
+                  <option value="11">November</option>
+                  <option value="12">Desember</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="filter-admin">User Admin</label>
+                <select id="filter-admin">
+                  <option value="all">Semua Admin</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="filter-payment">Pembayaran</label>
+                <select id="filter-payment">
+                  <option value="all">Semua</option>
+                  <option value="COD">COD</option>
+                  <option value="Transfer">Transfer</option>
+                  <option value="Ambil Sendiri">Ambil Sendiri</option>
+                </select>
+              </div>
+              <div class="form-group filter-search">
+                <label for="filter-search">Cari Nama / HP / Kota / Kolam</label>
+                <input type="search" id="filter-search" placeholder="Ketik kata kunci..." />
+              </div>
+            </div>
+
+            <div class="export-bar">
+              <div class="export-info">
+                <span id="order-count-label">0 order</span> ditampilkan
+              </div>
+              <div class="btn-group">
+                <button type="button" id="btn-refresh-orders" class="btn btn-sm btn-outline">Muat Ulang</button>
+                <button type="button" id="btn-export-excel" class="btn btn-sm btn-success">
+                  Download Excel (.xlsx)
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- KPI Cards -->
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">Omzet Bersih Kolam (Tanpa Ongkir)</div>
+              <div class="kpi-value" id="kpi-omzet-kolam">Rp0</div>
+              <div class="kpi-sub" id="kpi-qty-sub">0 unit kolam</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Omzet Setelah Dipotong Pajak 5%</div>
+              <div class="kpi-value" id="kpi-omzet-pajak">Rp0</div>
+              <div class="kpi-sub" id="kpi-pajak-sub">Pajak 5%: Rp0</div>
+            </div>
+            <div class="kpi-card kpi-warn">
+              <div class="kpi-label">Total Subsidi Ongkir</div>
+              <div class="kpi-value" id="kpi-subsidi">Rp0</div>
+              <div class="kpi-sub" id="kpi-ongkir-sub">Ongkir pembeli: Rp0</div>
+            </div>
+            <div class="kpi-card kpi-highlight">
+              <div class="kpi-label">Omzet Setelah Pajak 5% &amp; Subsidi Ongkir</div>
+              <div class="kpi-value" id="kpi-omzet-akhir">Rp0</div>
+              <div class="kpi-sub" id="kpi-total-tagihan">Total tagihan: Rp0</div>
+            </div>
+          </div>
+
+          <!-- Desktop Table -->
+          <div class="card table-card desktop-only">
+            <div class="table-scroll">
+              <table class="rekap-table" id="rekap-table">
+                <thead>
+                  <tr>
+                    <th>Tanggal Order</th>
+                    <th>Admin</th>
+                    <th>Nama</th>
+                    <th>Nomor HP</th>
+                    <th>Provinsi</th>
+                    <th>Kota/Kabupaten</th>
+                    <th>Alamat</th>
+                    <th>Kolam Diorder</th>
+                    <th class="num">Jumlah</th>
+                    <th class="num">Harga Kolam</th>
+                    <th class="num">Ongkir</th>
+                    <th class="num">Total Biaya</th>
+                    <th>Pembayaran</th>
+                    <th class="num">Subsidi</th>
+                    <th>Keterangan</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="rekap-tbody"></tbody>
+                <tfoot id="rekap-tfoot"></tfoot>
+              </table>
+            </div>
+          </div>
+
+          <!-- Mobile Cards -->
+          <div id="rekap-mobile-list" class="mobile-only mobile-cards"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: PENGATURAN (WAJIB LOGIN) ==================== -->
+      <section id="tab-settings" class="tab-panel">
+        <div id="settings-login-note" class="card">
+          <h2 class="card-title">Pengaturan Admin &amp; Master Harga</h2>
+          <p class="card-desc">Silakan login terlebih dahulu pada tab <strong>Rekap &amp; Export</strong> untuk mengelola User Admin dan Master Harga Kolam.</p>
+          <button type="button" id="btn-goto-login" class="btn btn-primary">Ke Halaman Login</button>
+        </div>
+
+        <div id="settings-workspace" class="hidden settings-grid">
+          <!-- Kelola User Admin -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Daftar User Admin (Dropdown)</h2>
+                <p class="card-desc">Kelola kode &amp; nama admin yang muncul pada dropdown form input.</p>
+              </div>
+            </div>
+
+            <form id="add-admin-form" class="inline-form">
+              <input type="text" id="new-admin-code" placeholder="Kode (cth: Admin 3)" required />
+              <input type="text" id="new-admin-name" placeholder="Nama (cth: Budi)" required />
+              <button type="submit" class="btn btn-primary btn-sm">Tambah Admin</button>
+            </form>
+
+            <div id="admin-list" class="admin-list"></div>
+
+            <div class="alert alert-info mt-16">
+              <strong>Cara Menambah Akun Login (Username &amp; Password):</strong><br />
+              Buka dashboard Supabase proyek Anda → menu <em>Authentication → Users → Add user</em>.
+              Untuk login memakai username (misal <code>sehin</code>), buat email dengan format <code>sehin@mutiarakolam.local</code> lalu masukkan password pilihan Anda.
+            </div>
+          </div>
+
+          <!-- Master Harga Poster -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Master Harga Poster (Mutiara Kolam)</h2>
+                <p class="card-desc">Dipakai parser untuk memecah harga kolam vs ongkir &amp; mendeteksi potongan harga.</p>
+              </div>
+            </div>
+            <div class="table-scroll max-h-420">
+              <table class="price-table">
+                <thead>
+                  <tr>
+                    <th>Kode</th>
+                    <th>Diameter</th>
+                    <th>Tinggi</th>
+                    <th class="num">Harga Normal (Rp)</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="price-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal Edit Order & Lihat Chat Asli -->
+  <div id="edit-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
+    <div class="modal-backdrop" data-close-modal="true"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="edit-modal-title">Edit Data Order</h3>
+        <button type="button" class="btn-close" data-close-modal="true" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="edit-order-form" class="modal-body">
+        <input type="hidden" id="ed-id" />
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="ed-admin">User Admin</label>
+            <select id="ed-admin" required></select>
+          </div>
+          <div class="form-group">
+            <label for="ed-date">Tanggal Order</label>
+            <input type="date" id="ed-date" required />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="ed-name">Nama</label>
+            <input type="text" id="ed-name" required />
+          </div>
+          <div class="form-group">
+            <label for="ed-phone">Nomor HP</label>
+            <input type="text" id="ed-phone" />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="ed-province">Provinsi</label>
+            <input type="text" id="ed-province" list="province-datalist" />
+          </div>
+          <div class="form-group">
+            <label for="ed-city">Kota/Kabupaten</label>
+            <input type="text" id="ed-city" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="ed-address">Alamat</label>
+          <textarea id="ed-address" rows="2"></textarea>
+        </div>
+        <div class="form-row-3">
+          <div class="form-group span-2-on-desktop">
+            <label for="ed-pool-spec">Kolam Diorder</label>
+            <input type="text" id="ed-pool-spec" required />
+          </div>
+          <div class="form-group">
+            <label for="ed-pool-qty">Jumlah Kolam</label>
+            <input type="number" id="ed-pool-qty" min="1" required />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="ed-pool-price">Harga Kolam (Rp)</label>
+            <input type="number" id="ed-pool-price" min="0" required />
+          </div>
+          <div class="form-group">
+            <label for="ed-extra-fee">Tambahan Aksesoris (Rp)</label>
+            <input type="number" id="ed-extra-fee" min="0" />
+          </div>
+        </div>
+        <div class="form-row-3">
+          <div class="form-group">
+            <label for="ed-shipping-paid">Ongkir (Rp)</label>
+            <input type="number" id="ed-shipping-paid" min="0" />
+          </div>
+          <div class="form-group">
+            <label for="ed-total-cost">Total Biaya (Rp)</label>
+            <input type="number" id="ed-total-cost" min="0" />
+          </div>
+          <div class="form-group">
+            <label for="ed-payment">Pembayaran</label>
+            <select id="ed-payment">
+              <option value="COD">COD</option>
+              <option value="Transfer">Transfer</option>
+              <option value="Ambil Sendiri">Ambil Sendiri</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="ed-discount-type">Jenis Diskon Ongkir</label>
+            <select id="ed-discount-type">
+              <option value="none">Tidak Ada Potongan</option>
+              <option value="free">Gratis Ongkir (100%)</option>
+              <option value="discount_50">Diskon Ongkir 50%</option>
+              <option value="fixed_cut">Potongan Nominal (&gt; Rp10.000)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="ed-discount-amount">Nominal Ongkir Asli / Potongan</label>
+            <input type="number" id="ed-discount-amount" min="0" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="ed-notes">Keterangan</label>
+          <textarea id="ed-notes" rows="2"></textarea>
+        </div>
+        <details class="raw-chat-details">
+          <summary>Lihat Chat WhatsApp Asli</summary>
+          <pre id="ed-raw-chat" class="raw-chat-pre"></pre>
+        </details>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="true">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
