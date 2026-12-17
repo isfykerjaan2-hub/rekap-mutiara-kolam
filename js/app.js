@@ -15,8 +15,10 @@ import {
   signIn,
   signOut,
   toggleAdminActive,
+  updateAdminToken,
   updateOrder,
   updatePoolPrice,
+  verifyAdminToken,
 } from './supabase-client.js';
 
 const state = {
@@ -26,6 +28,8 @@ const state = {
   poolPrices: [...DEFAULT_POOL_PRICES],
   orders: [],
   sampleIndex: 0,
+  verifiedKey: '',
+  verifySeq: 0,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -105,6 +109,71 @@ function populateAdminSelects() {
   editSel.innerHTML = adminSource
     .map((a) => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.code)} — ${escapeHtml(a.name)}</option>`)
     .join('');
+}
+
+/* ===== Token Admin (diverifikasi sekali, tetap berlaku selama admin & token tidak diubah) ===== */
+function setInputLocked(locked) {
+  ['input-chat', 'btn-parse-chat', 'btn-load-sample', 'btn-save-order'].forEach((id) => {
+    $(id).disabled = locked;
+  });
+}
+
+function setTokenStatus(kind) {
+  const badge = $('token-status');
+  const map = {
+    idle: ['badge badge-warning', 'Belum diverifikasi'],
+    checking: ['badge badge-neutral', 'Memeriksa...'],
+    ok: ['badge badge-success', 'Terverifikasi'],
+    fail: ['badge badge-danger', 'Tidak cocok'],
+  };
+  badge.className = map[kind][0];
+  badge.textContent = map[kind][1];
+}
+
+function resetVerification() {
+  state.verifySeq += 1;
+  state.verifiedKey = '';
+  setInputLocked(true);
+  setTokenStatus('idle');
+  $('token-alert').classList.add('hidden');
+}
+
+async function verifyToken() {
+  const adminId = $('input-admin').value;
+  const token = $('input-token').value.trim();
+  if (!adminId || !/^\d{4}$/.test(token)) {
+    resetVerification();
+    return;
+  }
+  const key = `${adminId}:${token}`;
+  if (state.verifiedKey === key) return;
+
+  const seq = ++state.verifySeq;
+  setInputLocked(true);
+  setTokenStatus('checking');
+  $('token-alert').classList.add('hidden');
+  try {
+    const ok = await verifyAdminToken(adminId, token);
+    if (seq !== state.verifySeq) return; // admin/token sudah diubah saat menunggu
+    if (ok) {
+      state.verifiedKey = key;
+      setInputLocked(false);
+      setTokenStatus('ok');
+    } else {
+      state.verifiedKey = '';
+      setInputLocked(true);
+      setTokenStatus('fail');
+      $('token-alert').textContent = 'User Admin dan Token tidak cocok.';
+      $('token-alert').classList.remove('hidden');
+      showToast('User Admin dan Token tidak cocok.', 'error');
+    }
+  } catch (err) {
+    if (seq !== state.verifySeq) return;
+    state.verifiedKey = '';
+    setInputLocked(true);
+    setTokenStatus('idle');
+    showToast(`Gagal memverifikasi token: ${err.message}`, 'error');
+  }
 }
 
 function updateSubsidyPreview() {
@@ -335,7 +404,10 @@ function renderAdminManagement() {
         <div>
           <strong>${escapeHtml(a.code)} — ${escapeHtml(a.name)}</strong>
           <span class="badge ${a.is_active ? 'badge-success' : 'badge-neutral'}">${a.is_active ? 'Aktif' : 'Nonaktif'}</span>
+          <span class="badge ${a.token ? 'badge-success' : 'badge-warning'}">${a.token ? 'Token terisi' : 'Token belum diatur'}</span>
         </div>
+        <div class="btn-group">
+        <button type="button" class="btn btn-xs btn-outline" data-edit-token="${escapeHtml(a.id)}">Ubah Token</button>
         <button
           type="button"
           class="btn btn-xs ${a.is_active ? 'btn-ghost' : 'btn-primary'}"
@@ -344,6 +416,7 @@ function renderAdminManagement() {
         >
           ${a.is_active ? 'Nonaktifkan' : 'Aktifkan'}
         </button>
+        </div>
       </div>
     `
     )
@@ -478,6 +551,13 @@ function bindEvents() {
     showToast('Chat berhasil dibaca ke Preview Form.', 'success');
   });
 
+  // Token Admin: hanya angka, verifikasi otomatis saat 4 digit terisi
+  $('input-token').addEventListener('input', (e) => {
+    e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
+    verifyToken();
+  });
+  $('input-admin').addEventListener('change', verifyToken);
+
   $('pv-discount-type').addEventListener('change', updateSubsidyPreview);
   $('pv-discount-amount').addEventListener('input', updateSubsidyPreview);
 
@@ -491,6 +571,10 @@ function bindEvents() {
 
     if (!adminId) {
       showToast('Pilih User Admin terlebih dahulu.', 'error');
+      return;
+    }
+    if (state.verifiedKey !== `${adminId}:${$('input-token').value.trim()}`) {
+      showToast('Verifikasi Token Admin terlebih dahulu.', 'error');
       return;
     }
     if (!customerName || !poolSpec) {
@@ -681,6 +765,7 @@ function bindEvents() {
       await createAdmin({
         code: $('new-admin-code').value,
         name: $('new-admin-name').value,
+        token: $('new-admin-token').value,
       });
       $('add-admin-form').reset();
       state.admins = await fetchAdmins(false);
@@ -694,6 +779,26 @@ function bindEvents() {
   });
 
   $('admin-list').addEventListener('click', async (e) => {
+    const tokenBtn = e.target.closest('[data-edit-token]');
+    if (tokenBtn) {
+      const admin = state.allAdmins.find((a) => a.id === tokenBtn.dataset.editToken);
+      const input = prompt(`Token baru untuk ${admin ? admin.code + ' - ' + admin.name : 'admin'}\n(4 angka terakhir No. HP admin):`);
+      if (input === null) return;
+      const token = input.trim();
+      if (!/^\d{4}$/.test(token)) {
+        showToast('Token harus tepat 4 angka.', 'error');
+        return;
+      }
+      try {
+        await updateAdminToken(tokenBtn.dataset.editToken, token);
+        state.allAdmins = await fetchAdmins(true);
+        renderAdminManagement();
+        showToast('Token admin diperbarui.', 'success');
+      } catch (err) {
+        showToast(`Gagal mengubah token: ${err.message}`, 'error');
+      }
+      return;
+    }
     const btn = e.target.closest('[data-toggle-admin]');
     if (!btn) return;
     const id = btn.dataset.toggleAdmin;
@@ -733,6 +838,7 @@ async function init() {
   populateYearFilter();
   updateSubsidyPreview();
   bindEvents();
+  resetVerification();
 
   try {
     const sb = getSupabaseClient();
