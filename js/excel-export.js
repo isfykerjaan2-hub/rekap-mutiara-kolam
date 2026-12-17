@@ -17,7 +17,7 @@ const HEADERS = [
   'Keterangan',
 ];
 
-const COL_WIDTHS = [14, 22, 16, 16, 18, 42, 18, 13, 15, 13, 15, 18, 38];
+const COL_WIDTHS = [20, 22, 16, 16, 18, 42, 18, 13, 15, 13, 15, 18, 38];
 
 function triggerDownload(buffer, filename) {
   const blob = new Blob([buffer], {
