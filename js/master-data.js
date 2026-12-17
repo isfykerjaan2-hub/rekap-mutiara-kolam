@@ -54,6 +54,13 @@ export const DEFAULT_POOL_PRICES = [
   { code: 'D2,5T60', diameter_label: '2,5 Meter', height_label: '60 CM', price: 510000, sort_order: 42 },
   { code: 'D2,5T70', diameter_label: '2,5 Meter', height_label: '70 CM', price: 530000, sort_order: 43 },
   { code: 'D2,5T80', diameter_label: '2,5 Meter', height_label: '80 CM', price: 550000, sort_order: 44 },
+
+  // Ukuran khusus (ditambahkan dari data riwayat)
+  { code: 'D60T40', diameter_label: '60 CM', height_label: '40 CM', price: 60000, sort_order: 45 },
+  { code: 'D60T80', diameter_label: '60 CM', height_label: '80 CM', price: 120000, sort_order: 46 },
+  { code: 'D60T1', diameter_label: '60 CM', height_label: '100 CM / 1 Meter', price: 150000, sort_order: 47 },
+  { code: 'D3T70', diameter_label: '3 Meter', height_label: '70 CM', price: 690000, sort_order: 48 },
+  { code: 'D3T1', diameter_label: '3 Meter', height_label: '100 CM / 1 Meter', price: 790000, sort_order: 49 },
 ];
 
 export const INDONESIA_PROVINCES = [
@@ -170,6 +177,8 @@ export function normalizePoolCode(rawCode) {
   let clean = String(rawCode).toUpperCase().replace(/\s+/g, '').replace(/\./g, ',');
   // Ubah T100 atau T1M menjadi T1 (mengacu standar spreadsheet & poster: D1,5T1, D2T1, D80T1)
   clean = clean.replace(/T100M?/g, 'T1').replace(/T1M/g, 'T1');
+  // T1,2 (1,2 meter) = T120 (120 CM)
+  clean = clean.replace(/T1,2(?!\d)/g, 'T120');
   // Ubah D0,8 atau D08 menjadi D80
   clean = clean.replace(/^D0,?8T/, 'D80T');
   return clean;
