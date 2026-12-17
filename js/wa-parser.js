@@ -133,7 +133,7 @@ function extractAddressParts(lines, fullText) {
   let rwVal = '';
   let inAddressBlock = false;
 
-  const stopAddressRegex = /^(ukuran|pesanan|d\s*(?:80|0[,.]8|1|2)|pembayaran|total|catatan|#|\d+\s*(?:kolam|pcs)|ongkir)/i;
+  const stopAddressRegex = /^(ukuran|pesanan|d\s*(?:80|60|3|0[,.]8|1|2)|pembayaran|total|catatan|#|\d+\s*(?:kolam|pcs)|ongkir)/i;
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();
@@ -275,7 +275,7 @@ function extractAddressParts(lines, fullText) {
  * Ekstrak daftar kolam dan harga normal poster.
  */
 function extractPools(lines, fullText, priceMap) {
-  const poolTokenRegex = /\bD\s*(?:80|0[,.]8|1(?:[,.]2|[,.]5)?|2(?:[,.]5)?)\s*T\s*(?:40|50|60|70|80|90|100|120|1M?)\b/gi;
+  const poolTokenRegex = /\bD\s*(?:80|60|3|0[,.]8|1(?:[,.]2|[,.]5)?|2(?:[,.]5)?)\s*T\s*(?:40|50|60|70|80|90|100|120|1[,.]2|1M?)\b/gi;
   const items = [];
   let explicitWholeQty = 0;
 
@@ -651,6 +651,10 @@ export function parseWhatsAppChat(rawChat, priceList = DEFAULT_POOL_PRICES) {
     payment_method = 'Transfer';
   } else if (/\bCOD\b/i.test(text)) {
     payment_method = 'COD';
+  }
+  // DP (uang muka via transfer) + sisa COD
+  if (/\bCOD\b/i.test(text) && !/ambil\s*sendiri/i.test(text) && /\bDP\b\s*(?:rp\.?\s*)?\d|\bDP\b\s*(?:TF|transfer)/i.test(text)) {
+    payment_method = 'COD + DP';
   }
 
   // 6. Keterangan tambahan (mur drat, sok drat, warna, nota kosong, hashtag)
