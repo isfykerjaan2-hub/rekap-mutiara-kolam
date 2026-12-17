@@ -80,6 +80,15 @@
             </div>
 
             <div class="form-group">
+              <label for="input-token">Token Admin <span class="req">*</span> <small class="hint">4 angka terakhir No. HP admin, cukup isi sekali</small></label>
+              <div class="token-row">
+                <input type="password" id="input-token" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" />
+                <span id="token-status" class="badge badge-warning">Belum diverifikasi</span>
+              </div>
+              <div id="token-alert" class="alert alert-danger hidden" role="alert"></div>
+            </div>
+
+            <div class="form-group">
               <label for="input-chat">Chat WhatsApp <span class="req">*</span></label>
               <textarea
                 id="input-chat"
@@ -402,6 +411,7 @@
             <form id="add-admin-form" class="inline-form">
               <input type="text" id="new-admin-code" placeholder="Kode (cth: Admin 3)" required />
               <input type="text" id="new-admin-name" placeholder="Nama (cth: Budi)" required />
+              <input type="text" id="new-admin-token" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="Token (4 angka akhir HP)" required />
               <button type="submit" class="btn btn-primary btn-sm">Tambah Admin</button>
             </form>
 

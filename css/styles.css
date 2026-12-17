@@ -251,7 +251,7 @@ textarea { resize: vertical; }
 
 .inline-form {
   display: grid;
-  grid-template-columns: 1fr 1fr auto;
+  grid-template-columns: 1fr 1fr 1fr auto;
   gap: 8px;
   margin-bottom: 14px;
 }
@@ -260,6 +260,19 @@ textarea { resize: vertical; }
   .inline-form {
     grid-template-columns: 1fr;
   }
+}
+
+.token-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.token-row input {
+  max-width: 140px;
+  text-align: center;
+  letter-spacing: 6px;
+  font-weight: 700;
 }
 
 .subsidy-box {

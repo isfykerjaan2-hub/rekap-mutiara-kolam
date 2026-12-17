@@ -47,7 +47,9 @@ export async function getSession() {
 
 export async function fetchAdmins(includeInactive = false) {
   const sb = getSupabaseClient();
-  let query = sb.from('admins').select('id, code, name, is_active').order('code', { ascending: true });
+  // Kolom token hanya boleh dibaca user yang sudah login (anon tidak punya izin SELECT atas kolom token).
+  const columns = includeInactive ? 'id, code, name, is_active, token' : 'id, code, name, is_active';
+  let query = sb.from('admins').select(columns).order('code', { ascending: true });
   if (!includeInactive) {
     query = query.eq('is_active', true);
   }
@@ -56,12 +58,12 @@ export async function fetchAdmins(includeInactive = false) {
   return data || [];
 }
 
-export async function createAdmin({ code, name }) {
+export async function createAdmin({ code, name, token }) {
   const sb = getSupabaseClient();
   const { data, error } = await sb
     .from('admins')
-    .insert([{ code: code.trim(), name: name.trim(), is_active: true }])
-    .select('id, code, name, is_active')
+    .insert([{ code: code.trim(), name: name.trim(), token: String(token || '').trim(), is_active: true }])
+    .select('id, code, name, is_active, token')
     .single();
   if (error) throw error;
   return data;
@@ -71,6 +73,20 @@ export async function toggleAdminActive(id, isActive) {
   const sb = getSupabaseClient();
   const { error } = await sb.from('admins').update({ is_active: isActive }).eq('id', id);
   if (error) throw error;
+}
+
+export async function updateAdminToken(id, token) {
+  const sb = getSupabaseClient();
+  const { error } = await sb.from('admins').update({ token: String(token).trim() }).eq('id', id);
+  if (error) throw error;
+}
+
+/** Cek token di sisi server (fungsi RPC), token asli tidak pernah dikirim ke browser. */
+export async function verifyAdminToken(adminId, token) {
+  const sb = getSupabaseClient();
+  const { data, error } = await sb.rpc('verify_admin_token', { p_admin_id: adminId, p_token: token });
+  if (error) throw error;
+  return data === true;
 }
 
 export async function fetchPoolPrices() {
