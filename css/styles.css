@@ -565,6 +565,28 @@ textarea { resize: vertical; }
   margin-bottom: 8px;
 }
 
+/* Profil Pembeli */
+.customer-results { display: flex; flex-direction: column; gap: 12px; }
+.customer-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
+.customer-name { margin: 0; font-size: 17px; font-weight: 800; }
+.customer-meta { font-size: 13px; color: var(--text-muted); margin-top: 3px; }
+.customer-stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  background: var(--surface-alt);
+  border-radius: 10px;
+  padding: 10px;
+  margin-bottom: 10px;
+}
+.customer-stats > div { display: flex; flex-direction: column; gap: 2px; }
+.customer-stats strong { font-size: 15px; font-variant-numeric: tabular-nums; }
+@media (min-width: 700px) { .customer-stats { grid-template-columns: repeat(4, 1fr); } }
+.customer-card details { margin-top: 10px; }
+.customer-card summary { cursor: pointer; font-weight: 700; font-size: 14px; color: var(--primary); padding: 4px 0; }
+.customer-card .table-scroll { margin-top: 8px; border: 1px solid var(--border); border-radius: 8px; }
+.customer-card a { color: var(--primary); font-weight: 600; }
+
 /* Admin List */
 .admin-list {
   display: flex;

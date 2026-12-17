@@ -40,6 +40,10 @@
           <span class="tab-icon">≡</span> Rekap &amp; Export
           <span id="lock-indicator" class="lock-pill" title="Perlu Login">🔒</span>
         </button>
+        <button type="button" class="nav-tab" data-tab="pelanggan">
+          <span class="tab-icon">☺</span> Profil Pembeli
+          <span id="lock-indicator-customers" class="lock-pill" title="Perlu Login">🔒</span>
+        </button>
         <button type="button" class="nav-tab" data-tab="settings">
           <span class="tab-icon">⚙</span> Pengaturan
         </button>
@@ -387,6 +391,34 @@
 
           <!-- Mobile Cards -->
           <div id="rekap-mobile-list" class="mobile-only mobile-cards"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB: PROFIL PEMBELI (WAJIB LOGIN) ==================== -->
+      <section id="tab-pelanggan" class="tab-panel">
+        <div id="customers-login-note" class="card">
+          <h2 class="card-title">Profil Pembeli</h2>
+          <p class="card-desc">Silakan login terlebih dahulu pada tab <strong>Rekap &amp; Export</strong> untuk melihat profil dan riwayat pembelian.</p>
+          <button type="button" id="btn-goto-login-customers" class="btn btn-primary">Ke Halaman Login</button>
+        </div>
+
+        <div id="customers-workspace" class="hidden">
+          <div class="card filter-card">
+            <form id="customer-search-form">
+              <div class="form-group">
+                <label for="customer-query">Cari Nama / No. HP / Kota <small class="hint">Kosongkan untuk menampilkan semua pembeli</small></label>
+                <input type="search" id="customer-query" placeholder="Ketik nama, nomor telepon, atau kota..." autocomplete="off" />
+              </div>
+              <div class="export-bar">
+                <div id="customer-summary" class="export-info"></div>
+                <div class="btn-group">
+                  <button type="button" id="btn-customer-reset" class="btn btn-sm btn-outline">Reset</button>
+                  <button type="submit" id="btn-customer-search" class="btn btn-sm btn-primary">Tampilkan Data</button>
+                </div>
+              </div>
+            </form>
+          </div>
+          <div id="customer-results" class="customer-results"></div>
         </div>
       </section>
 

@@ -3,6 +3,7 @@ import { DEFAULT_POOL_PRICES, INDONESIA_PROVINCES, SAMPLE_CHATS } from './master
 import { calculatePeriodSummary, calculateSubsidy } from './calculator.js';
 import { composeFullAddress, parseWhatsAppChat } from './wa-parser.js';
 import { exportOrdersToExcelFiles } from './excel-export.js';
+import { buildCustomers, searchCustomers } from './customers.js';
 import {
   createAdmin,
   deleteOrder,
@@ -30,6 +31,7 @@ const state = {
   sampleIndex: 0,
   verifiedKey: '',
   verifySeq: 0,
+  customers: [],
 };
 
 const $ = (id) => document.getElementById(id);
@@ -391,6 +393,106 @@ function renderRekapView() {
     .join('');
 }
 
+/* ===== Profil Pembeli ===== */
+function waLink(phoneKey) {
+  return phoneKey.startsWith('0') ? `https://wa.me/62${phoneKey.slice(1)}` : '';
+}
+
+function renderCustomerResults(list) {
+  const box = $('customer-results');
+  const summary = $('customer-summary');
+
+  if (list.length === 0) {
+    summary.textContent = '';
+    box.innerHTML =
+      '<div class="card" style="text-align:center;color:var(--text-muted)">Tidak ada pembeli yang cocok dengan pencarian ini.</div>';
+    return;
+  }
+
+  const totalTx = list.reduce((acc, c) => acc + c.totalOrders, 0);
+  summary.textContent = `${list.length} pembeli ditemukan • ${totalTx} transaksi`;
+  const openDetails = list.length <= 3 ? 'open' : '';
+
+  box.innerHTML = list
+    .map((c) => {
+      const place = [c.city, c.province].filter(Boolean).join(', ');
+      const wa = waLink(c.phoneKey);
+      const repeat = c.totalOrders >= 2;
+      const rows = c.orders
+        .map((o) => {
+          const adminLabel = o.admins ? `${o.admins.code} ${o.admins.name}` : '-';
+          return `
+            <tr>
+              <td style="white-space:nowrap">${escapeHtml(formatSheetDate(o.order_date))}</td>
+              <td style="white-space:nowrap">${escapeHtml(adminLabel)}</td>
+              <td style="white-space:nowrap"><strong>${escapeHtml(o.pool_spec)}</strong></td>
+              <td class="num">${Number(o.pool_qty) || 0}</td>
+              <td class="num">${formatRupiah(o.pool_price)}</td>
+              <td class="num">${formatRupiah(o.shipping_paid)}</td>
+              <td class="num"><strong>${formatRupiah(o.total_cost)}</strong></td>
+              <td><span class="badge badge-neutral">${escapeHtml(o.payment_method)}</span></td>
+              <td class="cell-notes">${escapeHtml(o.notes)}</td>
+            </tr>`;
+        })
+        .join('');
+
+      return `
+        <article class="card customer-card">
+          <div class="customer-head">
+            <div>
+              <h3 class="customer-name">${escapeHtml(c.name)}</h3>
+              <div class="customer-meta">
+                ${escapeHtml(c.phone || 'No. HP belum ada')}${wa ? ` • <a href="${wa}" target="_blank" rel="noopener">Chat WhatsApp</a>` : ''}
+                ${place ? ` • ${escapeHtml(place)}` : ''}
+              </div>
+            </div>
+            <span class="badge ${repeat ? 'badge-success' : 'badge-neutral'}">${repeat ? 'Pelanggan Ulang' : 'Pembeli Baru'}</span>
+          </div>
+          <div class="customer-stats">
+            <div><span class="hint">Jumlah Transaksi</span><strong>${c.totalOrders}x</strong></div>
+            <div><span class="hint">Total Kolam</span><strong>${c.totalQty} unit</strong></div>
+            <div><span class="hint">Total Belanja</span><strong>${formatRupiah(c.totalSpent)}</strong></div>
+            <div><span class="hint">Terakhir Beli</span><strong>${escapeHtml(formatSheetDate(c.lastDate))}</strong></div>
+          </div>
+          <div class="customer-meta"><strong>Alamat terakhir:</strong> ${escapeHtml(c.address || '-')}</div>
+          <div class="customer-meta"><strong>Pembeli sejak:</strong> ${escapeHtml(formatSheetDate(c.firstDate))}</div>
+          <details ${openDetails}>
+            <summary>Riwayat Transaksi (${c.totalOrders})</summary>
+            <div class="table-scroll">
+              <table class="rekap-table">
+                <thead>
+                  <tr>
+                    <th>Tanggal</th><th>Admin</th><th>Kolam Diorder</th><th class="num">Jumlah</th>
+                    <th class="num">Harga Kolam</th><th class="num">Ongkir</th><th class="num">Total Biaya</th>
+                    <th>Pembayaran</th><th>Keterangan</th>
+                  </tr>
+                </thead>
+                <tbody>${rows}</tbody>
+              </table>
+            </div>
+          </details>
+        </article>`;
+    })
+    .join('');
+}
+
+async function showCustomers() {
+  const btn = $('btn-customer-search');
+  btn.disabled = true;
+  btn.textContent = 'Memuat...';
+  try {
+    // Ambil seluruh order (semua tahun) agar riwayat pembeli lengkap.
+    const orders = await fetchOrders({ year: 'all', month: 'all', adminId: 'all' });
+    state.customers = buildCustomers(orders);
+    renderCustomerResults(searchCustomers(state.customers, $('customer-query').value));
+  } catch (err) {
+    showToast(`Gagal memuat data pembeli: ${err.message}`, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Tampilkan Data';
+  }
+}
+
 function renderAdminManagement() {
   const container = $('admin-list');
   if (state.allAdmins.length === 0) {
@@ -474,6 +576,14 @@ async function syncAuthUI(session) {
   $('rekap-workspace').classList.toggle('hidden', !loggedIn);
   $('settings-login-note').classList.toggle('hidden', loggedIn);
   $('settings-workspace').classList.toggle('hidden', !loggedIn);
+  $('lock-indicator-customers').classList.toggle('hidden', loggedIn);
+  $('customers-login-note').classList.toggle('hidden', loggedIn);
+  $('customers-workspace').classList.toggle('hidden', !loggedIn);
+  if (!loggedIn) {
+    state.customers = [];
+    $('customer-results').innerHTML = '';
+    $('customer-summary').textContent = '';
+  }
 
   if (loggedIn) {
     const email = session.user?.email || 'Admin';
@@ -528,6 +638,18 @@ function bindEvents() {
   });
 
   $('btn-goto-login').addEventListener('click', () => switchTab('rekap'));
+  $('btn-goto-login-customers').addEventListener('click', () => switchTab('rekap'));
+
+  // Profil Pembeli
+  $('customer-search-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    showCustomers();
+  });
+  $('btn-customer-reset').addEventListener('click', () => {
+    $('customer-query').value = '';
+    $('customer-results').innerHTML = '';
+    $('customer-summary').textContent = '';
+  });
 
   // Sample & Reset
   $('btn-load-sample').addEventListener('click', () => {

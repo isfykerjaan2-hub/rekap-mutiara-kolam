@@ -116,6 +116,18 @@ export async function insertOrder(payload) {
 }
 
 export async function fetchOrders({ year, month, adminId } = {}) {
+  // Supabase membatasi 1000 baris per request, jadi ambil per halaman sampai habis.
+  const PAGE = 1000;
+  const all = [];
+  for (let from = 0; ; from += PAGE) {
+    const rows = await fetchOrdersPage({ year, month, adminId }, from, from + PAGE - 1);
+    all.push(...rows);
+    if (rows.length < PAGE) break;
+  }
+  return all;
+}
+
+async function fetchOrdersPage({ year, month, adminId }, from, to) {
   const sb = getSupabaseClient();
   let query = sb
     .from('orders')
@@ -128,7 +140,9 @@ export async function fetchOrders({ year, month, adminId } = {}) {
       admins ( id, code, name )
     `)
     .order('order_date', { ascending: true })
-    .order('created_at', { ascending: true });
+    .order('created_at', { ascending: true })
+    .order('id', { ascending: true })
+    .range(from, to);
 
   if (year && year !== 'all') {
     const startMonth = month && month !== 'all' ? month : '01';
