@@ -40,6 +40,9 @@
           <span class="tab-icon">≡</span> Rekap &amp; Export
           <span id="lock-indicator" class="lock-pill" title="Perlu Login">🔒</span>
         </button>
+        <button type="button" class="nav-tab" data-tab="pelanggan">
+          <span class="tab-icon">☺</span> Lihat Data Orderan
+        </button>
         <button type="button" class="nav-tab" data-tab="settings">
           <span class="tab-icon">⚙</span> Pengaturan
         </button>
@@ -197,6 +200,7 @@
                   <label for="pv-payment">Metode Pembayaran</label>
                   <select id="pv-payment">
                     <option value="COD">COD</option>
+                    <option value="COD + DP">COD + DP</option>
                     <option value="Transfer">Transfer</option>
                     <option value="Ambil Sendiri">Ambil Sendiri</option>
                   </select>
@@ -308,6 +312,7 @@
                 <select id="filter-payment">
                   <option value="all">Semua</option>
                   <option value="COD">COD</option>
+                    <option value="COD + DP">COD + DP</option>
                   <option value="Transfer">Transfer</option>
                   <option value="Ambil Sendiri">Ambil Sendiri</option>
                 </select>
@@ -387,6 +392,35 @@
 
           <!-- Mobile Cards -->
           <div id="rekap-mobile-list" class="mobile-only mobile-cards"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB: LIHAT DATA ORDERAN (ADMIN: CUKUP TOKEN, OWNER: LOGIN) ==================== -->
+      <section id="tab-pelanggan" class="tab-panel">
+        <div id="customers-login-note" class="card">
+          <h2 class="card-title">Lihat Data Orderan</h2>
+          <p class="card-desc">Pilih <strong>User Admin</strong> dan isi <strong>Token</strong> pada tab <strong>Input Order WA</strong> terlebih dahulu. Setelah cocok, Anda bisa melihat orderan yang sudah Anda input dan memastikan datanya sudah masuk rekapan.</p>
+          <button type="button" id="btn-goto-login-customers" class="btn btn-primary">Ke Input Order WA</button>
+        </div>
+
+        <div id="customers-workspace" class="hidden">
+          <div class="card filter-card">
+            <div id="orders-scope" class="alert alert-info"></div>
+            <form id="customer-search-form">
+              <div class="form-group">
+                <label for="customer-query">Cari Nama / No. HP / Kota <small class="hint">Kosongkan untuk menampilkan semua pembeli</small></label>
+                <input type="search" id="customer-query" placeholder="Ketik nama, nomor telepon, atau kota..." autocomplete="off" />
+              </div>
+              <div class="export-bar">
+                <div id="customer-summary" class="export-info"></div>
+                <div class="btn-group">
+                  <button type="button" id="btn-customer-reset" class="btn btn-sm btn-outline">Reset</button>
+                  <button type="submit" id="btn-customer-search" class="btn btn-sm btn-primary">Tampilkan Data</button>
+                </div>
+              </div>
+            </form>
+          </div>
+          <div id="customer-results" class="customer-results"></div>
         </div>
       </section>
 
@@ -529,6 +563,7 @@
             <label for="ed-payment">Pembayaran</label>
             <select id="ed-payment">
               <option value="COD">COD</option>
+                    <option value="COD + DP">COD + DP</option>
               <option value="Transfer">Transfer</option>
               <option value="Ambil Sendiri">Ambil Sendiri</option>
             </select>
