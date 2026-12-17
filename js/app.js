@@ -7,6 +7,7 @@ import { buildCustomers, searchCustomers } from './customers.js';
 import {
   createAdmin,
   deleteOrder,
+  fetchAdminOrders,
   fetchAdmins,
   fetchOrders,
   fetchPoolPrices,
@@ -132,12 +133,33 @@ function setTokenStatus(kind) {
   badge.textContent = map[kind][1];
 }
 
+function syncOrdersTabAccess() {
+  const verified = Boolean(state.verifiedKey);
+  const allowed = Boolean(state.session) || verified;
+  $('customers-login-note').classList.toggle('hidden', allowed);
+  $('customers-workspace').classList.toggle('hidden', !allowed);
+
+  const scope = $('orders-scope');
+  if (state.session) {
+    scope.textContent = 'Anda login sebagai pemilik: menampilkan orderan semua admin.';
+  } else if (verified) {
+    const admin = state.admins.find((a) => a.id === $('input-admin').value);
+    scope.textContent = `Menampilkan orderan yang diinput oleh ${admin ? `${admin.code} — ${admin.name}` : 'admin terpilih'}.`;
+  }
+  if (!allowed) {
+    state.customers = [];
+    $('customer-results').innerHTML = '';
+    $('customer-summary').textContent = '';
+  }
+}
+
 function resetVerification() {
   state.verifySeq += 1;
   state.verifiedKey = '';
   setInputLocked(true);
   setTokenStatus('idle');
   $('token-alert').classList.add('hidden');
+  syncOrdersTabAccess();
 }
 
 async function verifyToken() {
@@ -151,6 +173,8 @@ async function verifyToken() {
   if (state.verifiedKey === key) return;
 
   const seq = ++state.verifySeq;
+  state.verifiedKey = '';
+  syncOrdersTabAccess();
   setInputLocked(true);
   setTokenStatus('checking');
   $('token-alert').classList.add('hidden');
@@ -161,10 +185,12 @@ async function verifyToken() {
       state.verifiedKey = key;
       setInputLocked(false);
       setTokenStatus('ok');
+      syncOrdersTabAccess();
     } else {
       state.verifiedKey = '';
       setInputLocked(true);
       setTokenStatus('fail');
+      syncOrdersTabAccess();
       $('token-alert').textContent = 'User Admin dan Token tidak cocok.';
       $('token-alert').classList.remove('hidden');
       showToast('User Admin dan Token tidak cocok.', 'error');
@@ -482,7 +508,28 @@ async function showCustomers() {
   btn.textContent = 'Memuat...';
   try {
     // Ambil seluruh order (semua tahun) agar riwayat pembeli lengkap.
-    const orders = await fetchOrders({ year: 'all', month: 'all', adminId: 'all' });
+    let orders;
+    if (state.session) {
+      orders = await fetchOrders({ year: 'all', month: 'all', adminId: 'all' });
+    } else {
+      const adminId = $('input-admin').value;
+      const token = $('input-token').value.trim();
+      if (state.verifiedKey !== `${adminId}:${token}`) {
+        showToast('Verifikasi User Admin dan Token terlebih dahulu.', 'error');
+        syncOrdersTabAccess();
+        return;
+      }
+      orders = await fetchAdminOrders(adminId, token);
+      if (orders === null) {
+        resetVerification();
+        showToast('User Admin dan Token tidak cocok, atau terlalu banyak percobaan. Coba lagi beberapa menit.', 'error');
+        return;
+      }
+      const owner = state.admins.find((a) => a.id === adminId);
+      orders.forEach((o) => {
+        o.admins = owner ? { id: owner.id, code: owner.code, name: owner.name } : null;
+      });
+    }
     state.customers = buildCustomers(orders);
     renderCustomerResults(searchCustomers(state.customers, $('customer-query').value));
   } catch (err) {
@@ -576,14 +623,7 @@ async function syncAuthUI(session) {
   $('rekap-workspace').classList.toggle('hidden', !loggedIn);
   $('settings-login-note').classList.toggle('hidden', loggedIn);
   $('settings-workspace').classList.toggle('hidden', !loggedIn);
-  $('lock-indicator-customers').classList.toggle('hidden', loggedIn);
-  $('customers-login-note').classList.toggle('hidden', loggedIn);
-  $('customers-workspace').classList.toggle('hidden', !loggedIn);
-  if (!loggedIn) {
-    state.customers = [];
-    $('customer-results').innerHTML = '';
-    $('customer-summary').textContent = '';
-  }
+  syncOrdersTabAccess();
 
   if (loggedIn) {
     const email = session.user?.email || 'Admin';
@@ -638,7 +678,7 @@ function bindEvents() {
   });
 
   $('btn-goto-login').addEventListener('click', () => switchTab('rekap'));
-  $('btn-goto-login-customers').addEventListener('click', () => switchTab('rekap'));
+  $('btn-goto-login-customers').addEventListener('click', () => switchTab('input'));
 
   // Profil Pembeli
   $('customer-search-form').addEventListener('submit', (e) => {

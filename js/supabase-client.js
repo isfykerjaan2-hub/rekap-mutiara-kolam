@@ -75,6 +75,14 @@ export async function toggleAdminActive(id, isActive) {
   if (error) throw error;
 }
 
+/** Order milik 1 admin (tanpa login), diverifikasi token di server. Mengembalikan null bila tidak cocok / terkunci. */
+export async function fetchAdminOrders(adminId, token) {
+  const sb = getSupabaseClient();
+  const { data, error } = await sb.rpc('get_admin_orders', { p_admin_id: adminId, p_token: token });
+  if (error) throw error;
+  return data;
+}
+
 export async function updateAdminToken(id, token) {
   const sb = getSupabaseClient();
   const { error } = await sb.from('admins').update({ token: String(token).trim() }).eq('id', id);
