@@ -338,10 +338,11 @@
 
           <!-- KPI Cards -->
           <div class="kpi-grid">
-            <div class="kpi-card">
+            <div class="kpi-card kpi-clickable" id="kpi-card-kolam" role="button" tabindex="0" title="Klik untuk melihat rincian kolam terjual">
               <div class="kpi-label">Omzet Bersih Kolam (Tanpa Ongkir)</div>
               <div class="kpi-value" id="kpi-omzet-kolam">Rp0</div>
-              <div class="kpi-sub" id="kpi-qty-sub">0 unit kolam</div>
+              <div class="kpi-qty" id="kpi-qty-sub">0 unit kolam</div>
+              <div class="kpi-hint">Klik untuk lihat rincian per ukuran</div>
             </div>
             <div class="kpi-card">
               <div class="kpi-label">Omzet Setelah Dipotong Pajak 5%</div>
@@ -487,6 +488,23 @@
   </div>
 
   <!-- Modal Edit Order & Lihat Chat Asli -->
+  <div id="pool-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="pool-modal-title">
+    <div class="modal-backdrop" data-close-pool="true"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="pool-modal-title">Rincian Kolam Terjual</h3>
+        <button type="button" class="btn-close" data-close-pool="true" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="pool-detail-body" class="pool-detail"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn" id="btn-copy-pool">Salin Teks</button>
+        <button type="button" class="btn btn-primary" data-close-pool="true">Tutup</button>
+      </div>
+    </div>
+  </div>
+
   <div id="edit-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
     <div class="modal-backdrop" data-close-modal="true"></div>
     <div class="modal-dialog">
