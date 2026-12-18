@@ -3,6 +3,7 @@ import { DEFAULT_POOL_PRICES, INDONESIA_PROVINCES, SAMPLE_CHATS } from './master
 import { calculatePeriodSummary, calculateSubsidy } from './calculator.js';
 import { composeFullAddress, parseWhatsAppChat } from './wa-parser.js';
 import { exportOrdersToExcelFiles } from './excel-export.js';
+import { breakdownToText, buildPoolBreakdown } from './pool-detail.js';
 import { buildCustomers, searchCustomers } from './customers.js';
 import {
   createAdmin,
@@ -667,6 +668,27 @@ function openEditModal(orderId) {
   $('edit-modal').classList.remove('hidden');
 }
 
+function openPoolModal() {
+  const b = buildPoolBreakdown(getFilteredOrders());
+  state.poolBreakdown = b;
+  const body = $('pool-detail-body');
+  if (!b.total) {
+    body.textContent = 'Belum ada kolam terjual pada filter ini.';
+  } else {
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    body.innerHTML =
+      `<div class="pool-total">TOTAL PENJUALAN : ${b.total} KOLAM</div>` +
+      b.groups.map((g) => `<div class="pool-group"><div class="pool-group-title">${esc(g.label)} — ${g.qty} kolam (${g.percent})</div>` +
+        g.specs.map((s) => `<div class="pool-row"><span>${esc(s.spec)}</span><span>${s.qty} kolam</span></div>`).join('') + '</div>').join('') +
+      `<div class="pool-check">${b.groups.map((g) => g.qty).join(' + ')} = ${b.total} kolam ✅</div>`;
+  }
+  $('pool-modal').classList.remove('hidden');
+}
+
+function closePoolModal() {
+  $('pool-modal').classList.add('hidden');
+}
+
 function closeEditModal() {
   $('edit-modal').classList.add('hidden');
 }
@@ -877,6 +899,23 @@ function bindEvents() {
   };
   $('rekap-tbody').addEventListener('click', handleOrderAction);
   $('rekap-mobile-list').addEventListener('click', handleOrderAction);
+
+  $('kpi-card-kolam').addEventListener('click', openPoolModal);
+  $('kpi-card-kolam').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPoolModal(); }
+  });
+  $('pool-modal').addEventListener('click', (e) => {
+    if (e.target.dataset.closePool === 'true') closePoolModal();
+  });
+  $('btn-copy-pool').addEventListener('click', async () => {
+    if (!state.poolBreakdown?.total) return;
+    try {
+      await navigator.clipboard.writeText(breakdownToText(state.poolBreakdown));
+      showToast('Rincian kolam disalin.', 'success');
+    } catch {
+      showToast('Gagal menyalin. Salin manual dari layar.', 'error');
+    }
+  });
 
   // Edit Modal Close & Submit
   $('edit-modal').addEventListener('click', (e) => {
