@@ -341,6 +341,35 @@ function extractPools(lines, fullText, priceMap) {
 }
 
 /**
+ * Deteksi subsidi ongkir dari teks chat.
+ * - 100%: "gratis ongkir", "free ongkir", "bebas ongkir", "ongkir ditanggung/digratiskan"
+ * - 50%: "diskon/potongan/subsidi ongkir 50%", "ongkir setengah", "ongkir 1/2"
+ * - Potongan nominal: "potongan ongkir 25.000", "ongkir sudah dipotong 25rb"
+ *   (subsidi riil = potongan - 10.000, dihitung oleh calculateSubsidy)
+ */
+export function detectShippingDiscount(text) {
+  const s = String(text || '');
+  if (/(?:gratis|free|bebas)\s*ongkir|ongkir\s*(?:di\s*)?(?:gratiskan|gratis|free|tanggung|ditanggung)/i.test(s)) {
+    return { type: 'free', amount: 0 };
+  }
+  if (
+    /(?:diskon|potongan|subsidi|dipotong|potong)\s*(?:ongkir\s*)?50\s*%/i.test(s) ||
+    /ongkir\s*(?:di\s*)?(?:diskon|potong|subsidi)?\s*50\s*%/i.test(s) ||
+    /ongkir\s*(?:setengah|1\s*\/\s*2|½)|(?:setengah|1\s*\/\s*2)\s*ongkir/i.test(s)
+  ) {
+    return { type: 'discount_50', amount: 0 };
+  }
+  const cut =
+    s.match(/(?:potongan|subsidi)\s*(?:ongkir)?\s*(?:rp\.?\s*)?([\d.,]+(?:\s*(?:rb|ribu|k))?)/i) ||
+    s.match(/ongkir\s*(?:\S+\s*){0,3}?(?:di\s*)?dipotong\s*(?:rp\.?\s*)?([\d.,]+(?:\s*(?:rb|ribu|k))?)/i);
+  if (cut) {
+    const amount = parseMoneyValue(cut[1], true);
+    if (amount > 0) return { type: 'fixed_cut', amount };
+  }
+  return { type: 'none', amount: 0 };
+}
+
+/**
  * Parsing komponen harga kolam, biaya tambahan (mur/sok drat), ongkir, dan total biaya.
  */
 function extractPricing(lines, fullText, poolInfo) {
@@ -359,19 +388,11 @@ function extractPricing(lines, fullText, poolInfo) {
     shipping_discount_amount = parseMoneyValue(freeShippingMatch[1], true);
     shipping_paid = 0;
     pricingNotes.push(`Gratis ongkir Rp${shipping_discount_amount.toLocaleString('id-ID')}`);
-  } else if (/(?:gratis|free)\s*ongkir/i.test(fullText)) {
-    shipping_discount_type = 'free';
-    pricingNotes.push('Gratis ongkir');
   } else {
-    const disc50Match = fullText.match(/diskon\s*ongkir\s*50%/i);
-    if (disc50Match) {
-      shipping_discount_type = 'discount_50';
-    }
-    const cutMatch = fullText.match(/potongan\s*(?:ongkir)?\s*(?:rp\.?\s*)?([\d.,]+(?:\s*(?:rb|ribu))?)/i);
-    if (cutMatch && !disc50Match) {
-      shipping_discount_type = 'fixed_cut';
-      shipping_discount_amount = parseMoneyValue(cutMatch[1], true);
-    }
+    const det = detectShippingDiscount(fullText);
+    shipping_discount_type = det.type;
+    shipping_discount_amount = det.amount;
+    if (det.type === 'free') pricingNotes.push('Gratis ongkir');
   }
 
   // 2. Cek baris dengan pola harga: "... = ..."
@@ -503,6 +524,7 @@ function extractPricing(lines, fullText, poolInfo) {
 
       pool_price = sumPool;
       extra_fee = sumExtra;
+      if (shipping_discount_type === 'free' && shipping_discount_amount === 0 && sumShip > 0) shipping_discount_amount = sumShip;
       shipping_paid = shipping_discount_type === 'free' ? 0 : sumShip;
       total_cost = parsedTotal || (pool_price + extra_fee + shipping_paid);
     } else if (/ongkir/i.test(eqParts[0]) && parsedTotal > 0) {
@@ -540,7 +562,7 @@ function extractPricing(lines, fullText, poolInfo) {
   }
 
   // Hitung estimasi diskon ongkir 50% jika tertulis "diskon ongkir 50%" dan ongkir sudah diketahui
-  if (shipping_discount_type === 'discount_50' && shipping_discount_amount === 0 && shipping_paid > 0) {
+  if ((shipping_discount_type === 'discount_50' || shipping_discount_type === 'free') && shipping_discount_amount === 0 && shipping_paid > 0) {
     shipping_discount_amount = shipping_paid;
   }
 
