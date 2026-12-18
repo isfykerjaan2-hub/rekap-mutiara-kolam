@@ -1,7 +1,7 @@
 // Rincian kolam terjual per diameter dan ukuran (dipakai kartu "Kolam Terjual")
 import { normalizePoolCode } from './master-data.js';
 
-const DIAMETER_CM = { '60': 60, '80': 80, '1': 100, '1,2': 120, '1,5': 150, '2': 200, '3': 300 };
+const DIAMETER_CM = { '60': 60, '80': 80, '1': 100, '1,2': 120, '1,5': 150, '2': 200, '2,5': 250, '3': 300 };
 
 function diameterLabel(key) {
   return key === '60' || key === '80' ? `Diameter ${key} cm` : `Diameter ${key} meter`;
@@ -27,7 +27,7 @@ export function parsePoolSpec(rawSpec, poolQty) {
   for (const part of parts) {
     const m = part.replace(/\s+/g, '').match(/^(.+?)(?:\((\d+)\))?$/);
     const spec = normalizePoolCode(m[1]);
-    if (!/^D(60|80|1,2|1,5|1|2|3)T\d+$/.test(spec)) return null;
+    if (!/^D(60|80|1,2|1,5|2,5|1|2|3)T\d+$/.test(spec)) return null;
     items.push({ spec, qty: m[2] ? Number(m[2]) : 1 });
   }
   // Satu ukuran tanpa kurung: seluruh pool_qty adalah ukuran itu
@@ -54,7 +54,7 @@ export function buildPoolBreakdown(orders) {
       add('lainnya', String(o.pool_spec || 'Tanpa ukuran').trim(), qty);
       continue;
     }
-    for (const it of items) add(it.spec.match(/^D(60|80|1,2|1,5|1|2|3)T/)[1], it.spec, it.qty);
+    for (const it of items) add(it.spec.match(/^D(60|80|1,2|1,5|2,5|1|2|3)T/)[1], it.spec, it.qty);
   }
   const list = [...groups.values()].map((g) => ({
     key: g.key,
