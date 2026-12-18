@@ -61,7 +61,7 @@ export async function exportReportPdf(orders, { year, month, adminLabel, payment
     head: [['Omzet Bersih Kolam (Tanpa Ongkir)', 'Omzet Setelah Pajak 5%', 'Total Subsidi Ongkir', 'Omzet Setelah Pajak 5% & Subsidi Ongkir']],
     body: [
       [formatRupiah(sum.omzetBersihKolam), formatRupiah(sum.omzetSetelahPajak), formatRupiah(sum.totalSubsidiOngkir), formatRupiah(sum.omzetAkhir)],
-      [`${sum.totalPoolQty} unit kolam`, `Pajak 5%: ${formatRupiah(sum.pajak5Persen)}`, `Ongkir pembeli: ${formatRupiah(sum.totalOngkir)}`, `Total tagihan: ${formatRupiah(sum.totalBiaya)}`],
+      [`${sum.totalPoolQty} unit kolam`, `Pajak 5%: ${formatRupiah(sum.pajak5Persen)}`, `Ongkir pembeli: ${formatRupiah(sum.totalOngkir)}`, `Omzet kotor: ${formatRupiah(sum.totalBiaya)}`],
     ],
     theme: 'grid',
     styles: { fontSize: 9, halign: 'center' },
@@ -70,25 +70,58 @@ export async function exportReportPdf(orders, { year, month, adminLabel, payment
     didParseCell: (d) => { if (d.section === 'body' && d.row.index === 0) { d.cell.styles.fontStyle = 'bold'; d.cell.styles.fontSize = 12; } },
   });
 
-  // Rincian kolam terjual
-  let y = doc.lastAutoTable.finalY + 8;
+  // Keterangan omzet kotor
+  let y = doc.lastAutoTable.finalY + 4;
+  doc.setFont('helvetica', 'italic');
+  doc.setFontSize(8);
+  doc.text('Omzet kotor = Total tagihan = harga jual kolam + aksesoris + ongkir yang dibayar konsumen.', margin, y);
+
+  // Rincian kolam terjual: satu halaman, lanjut ke kolom kanan jika panjang
+  y += 8;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   doc.text(`RINCIAN KOLAM TERJUAL - TOTAL ${breakdown.total} KOLAM`, margin, y);
-  const rows = [];
+  y += 3;
+  // Digambar manual agar tinggi baris pasti dan tidak pernah pindah halaman
+  const rowH = 4.4;
+  const pageH = doc.internal.pageSize.getHeight();
+  const maxRows = Math.max(8, Math.floor((pageH - y - 22) / rowH));
+  const cols = [[]];
+  let used = 0;
   for (const g of breakdown.groups) {
-    rows.push([{ content: `${g.label} - ${g.qty} kolam (${g.percent})`, colSpan: 2, styles: { fontStyle: 'bold', fillColor: [232, 245, 238] } }]);
-    g.specs.forEach((s) => rows.push([s.spec, `${s.qty} kolam`]));
+    const n = g.specs.length + 1;
+    if (used + n > maxRows && used > 0) { cols.push([]); used = 0; }
+    cols[cols.length - 1].push(g);
+    used += n;
   }
-  rows.push([{ content: `${breakdown.groups.map((g) => g.qty).join(' + ')} = ${breakdown.total} kolam`, colSpan: 2, styles: { fontStyle: 'bold' } }]);
-  doc.autoTable({
-    startY: y + 2,
-    margin: { left: margin, right: pageW / 2 },
-    body: rows,
-    theme: 'plain',
-    styles: { fontSize: 9, cellPadding: 1.2 },
-    columnStyles: { 1: { halign: 'right', cellWidth: 30 } },
+  const gap = 8;
+  const colW = Math.min(70, (pageW - margin * 2 - gap * (cols.length - 1)) / cols.length);
+  let lastBottom = y;
+  cols.forEach((groups, i) => {
+    const x = margin + i * (colW + gap);
+    let cy = y;
+    doc.setFontSize(8.5);
+    for (const g of groups) {
+      doc.setFillColor(232, 245, 238);
+      doc.rect(x, cy, colW, rowH, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.text(`${g.label} - ${g.qty} kolam (${g.percent})`, x + 1.5, cy + 3.1);
+      cy += rowH;
+      doc.setFont('helvetica', 'normal');
+      for (const s of g.specs) {
+        doc.text(s.spec, x + 1.5, cy + 3.1);
+        doc.text(`${s.qty} kolam`, x + colW - 1.5, cy + 3.1, { align: 'right' });
+        cy += rowH;
+      }
+    }
+    lastBottom = cy;
   });
+  // Penjumlahan ditaruh di ruang kosong di bawah kolom terakhir
+  const lastX = margin + (cols.length - 1) * (colW + gap);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  const sumLines = doc.splitTextToSize(`${breakdown.groups.map((g) => g.qty).join(' + ')} = ${breakdown.total} kolam`, colW);
+  doc.text(sumLines, lastX + 1.5, lastBottom + 5);
 
   // Daftar order
   doc.addPage();

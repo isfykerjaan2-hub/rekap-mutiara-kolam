@@ -330,7 +330,7 @@ function renderRekapView() {
   $('kpi-subsidi').textContent = formatRupiah(summary.totalSubsidiOngkir);
   $('kpi-ongkir-sub').textContent = `Ongkir pembeli: ${formatRupiah(summary.totalOngkir)}`;
   $('kpi-omzet-akhir').textContent = formatRupiah(summary.omzetAkhir);
-  $('kpi-total-tagihan').textContent = `Total tagihan: ${formatRupiah(summary.totalBiaya)}`;
+  $('kpi-total-tagihan').textContent = `Omzet kotor: ${formatRupiah(summary.totalBiaya)}`;
 
   const tbody = $('rekap-tbody');
   const tfoot = $('rekap-tfoot');
