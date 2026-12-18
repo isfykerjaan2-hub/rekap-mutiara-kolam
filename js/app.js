@@ -3,6 +3,7 @@ import { DEFAULT_POOL_PRICES, INDONESIA_PROVINCES, SAMPLE_CHATS } from './master
 import { calculatePeriodSummary, calculateSubsidy } from './calculator.js';
 import { composeFullAddress, parseWhatsAppChat } from './wa-parser.js';
 import { exportOrdersToExcelFiles } from './excel-export.js';
+import { exportReportPdf } from './pdf-export.js';
 import { breakdownToText, buildPoolBreakdown } from './pool-detail.js';
 import { buildCustomers, searchCustomers } from './customers.js';
 import {
@@ -873,6 +874,37 @@ function bindEvents() {
     } finally {
       btn.disabled = false;
       btn.textContent = 'Download Excel (.xlsx)';
+    }
+  });
+
+  // Export PDF
+  $('btn-export-pdf').addEventListener('click', async () => {
+    const filtered = getFilteredOrders();
+    if (filtered.length === 0) {
+      showToast('Tidak ada data untuk diunduh.', 'error');
+      return;
+    }
+    const adminId = $('filter-admin').value;
+    const adminSel = $('filter-admin');
+    const payment = $('filter-payment').value;
+    const btn = $('btn-export-pdf');
+    btn.disabled = true;
+    btn.textContent = 'Menyiapkan PDF...';
+    try {
+      const name = await exportReportPdf(filtered, {
+        year: $('filter-year').value,
+        month: $('filter-month').value,
+        adminLabel: adminId === 'all' ? '' : adminSel.options[adminSel.selectedIndex].textContent.trim(),
+        paymentLabel: payment === 'all' ? '' : payment,
+        search: $('filter-search').value.trim(),
+        adminMap: new Map((state.allAdmins.length ? state.allAdmins : state.admins).map((a) => [a.id, a])),
+      });
+      showToast(`PDF diunduh: ${name}`, 'success');
+    } catch (err) {
+      showToast(`Gagal export PDF: ${err.message}`, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Download PDF';
     }
   });
 
