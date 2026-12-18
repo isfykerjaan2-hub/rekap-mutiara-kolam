@@ -17,21 +17,44 @@ export function formatPercent(part, total) {
   return `${((part / total) * 100).toFixed(2).replace('.', ',')}%`;
 }
 
+// Memecah spesifikasi gabungan, mis. "D1T1(2)+D1,5T1" menjadi
+// [{spec:'D1T1', qty:2}, {spec:'D1,5T1', qty:1}]. Angka dalam kurung = jumlah kolam ukuran itu.
+// Mengembalikan null jika tidak bisa dibaca atau jumlahnya tidak cocok dengan pool_qty.
+export function parsePoolSpec(rawSpec, poolQty) {
+  const parts = String(rawSpec || '').split('+').map((s) => s.trim()).filter(Boolean);
+  if (!parts.length) return null;
+  const items = [];
+  for (const part of parts) {
+    const m = part.replace(/\s+/g, '').match(/^(.+?)(?:\((\d+)\))?$/);
+    const spec = normalizePoolCode(m[1]);
+    if (!/^D(60|80|1,2|1,5|1|2|3)T\d+$/.test(spec)) return null;
+    items.push({ spec, qty: m[2] ? Number(m[2]) : 1 });
+  }
+  // Satu ukuran tanpa kurung: seluruh pool_qty adalah ukuran itu
+  if (items.length === 1 && !/\(\d+\)\s*$/.test(parts[0])) items[0].qty = poolQty;
+  const sum = items.reduce((s, i) => s + i.qty, 0);
+  return sum === poolQty ? items : null;
+}
+
 export function buildPoolBreakdown(orders) {
   const groups = new Map();
   let total = 0;
-  for (const o of orders) {
-    const qty = Number(o.pool_qty) || 0;
-    if (qty <= 0) continue;
-    total += qty;
-    const code = normalizePoolCode(o.pool_spec);
-    const m = code.match(/^D(60|80|1,2|1,5|1|2|3)T(\d+)$/);
-    const dKey = m ? m[1] : 'lainnya';
-    const spec = m ? code : (code || 'Tanpa ukuran');
+  const add = (dKey, spec, qty) => {
     if (!groups.has(dKey)) groups.set(dKey, { key: dKey, qty: 0, specs: new Map() });
     const g = groups.get(dKey);
     g.qty += qty;
     g.specs.set(spec, (g.specs.get(spec) || 0) + qty);
+  };
+  for (const o of orders) {
+    const qty = Number(o.pool_qty) || 0;
+    if (qty <= 0) continue;
+    total += qty;
+    const items = parsePoolSpec(o.pool_spec, qty);
+    if (!items) {
+      add('lainnya', String(o.pool_spec || 'Tanpa ukuran').trim(), qty);
+      continue;
+    }
+    for (const it of items) add(it.spec.match(/^D(60|80|1,2|1,5|1|2|3)T/)[1], it.spec, it.qty);
   }
   const list = [...groups.values()].map((g) => ({
     key: g.key,
