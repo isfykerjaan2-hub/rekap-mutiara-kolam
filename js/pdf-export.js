@@ -82,7 +82,10 @@ export async function exportReportPdf(orders, { year, month, adminLabel, payment
   doc.setFontSize(11);
   doc.text(`RINCIAN KOLAM TERJUAL - TOTAL ${breakdown.total} KOLAM`, margin, y);
   y += 3;
-  const maxRows = Math.max(8, Math.floor((doc.internal.pageSize.getHeight() - y - 22) / 4.6));
+  // Digambar manual agar tinggi baris pasti dan tidak pernah pindah halaman
+  const rowH = 4.4;
+  const pageH = doc.internal.pageSize.getHeight();
+  const maxRows = Math.max(8, Math.floor((pageH - y - 22) / rowH));
   const cols = [[]];
   let used = 0;
   for (const g of breakdown.groups) {
@@ -91,30 +94,34 @@ export async function exportReportPdf(orders, { year, month, adminLabel, payment
     cols[cols.length - 1].push(g);
     used += n;
   }
-  const gap = 6;
-  const colW = (pageW - margin * 2 - gap * (cols.length - 1)) / cols.length;
-  let bottom = y;
+  const gap = 8;
+  const colW = Math.min(70, (pageW - margin * 2 - gap * (cols.length - 1)) / cols.length);
+  let lastBottom = y;
   cols.forEach((groups, i) => {
-    const rows = [];
-    for (const g of groups) {
-      rows.push([{ content: `${g.label} - ${g.qty} kolam (${g.percent})`, colSpan: 2, styles: { fontStyle: 'bold', fillColor: [232, 245, 238] } }]);
-      g.specs.forEach((s) => rows.push([s.spec, `${s.qty} kolam`]));
-    }
     const x = margin + i * (colW + gap);
-    doc.autoTable({
-      startY: y,
-      margin: { left: x, right: pageW - x - colW },
-      body: rows,
-      theme: 'plain',
-      styles: { fontSize: 8.5, cellPadding: 0.9 },
-      columnStyles: { 1: { halign: 'right', cellWidth: 24 } },
-      pageBreak: 'avoid',
-    });
-    bottom = Math.max(bottom, doc.lastAutoTable.finalY);
+    let cy = y;
+    doc.setFontSize(8.5);
+    for (const g of groups) {
+      doc.setFillColor(232, 245, 238);
+      doc.rect(x, cy, colW, rowH, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.text(`${g.label} - ${g.qty} kolam (${g.percent})`, x + 1.5, cy + 3.1);
+      cy += rowH;
+      doc.setFont('helvetica', 'normal');
+      for (const s of g.specs) {
+        doc.text(s.spec, x + 1.5, cy + 3.1);
+        doc.text(`${s.qty} kolam`, x + colW - 1.5, cy + 3.1, { align: 'right' });
+        cy += rowH;
+      }
+    }
+    lastBottom = cy;
   });
+  // Penjumlahan ditaruh di ruang kosong di bawah kolom terakhir
+  const lastX = margin + (cols.length - 1) * (colW + gap);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9);
-  doc.text(`${breakdown.groups.map((g) => g.qty).join(' + ')} = ${breakdown.total} kolam`, margin, bottom + 6);
+  const sumLines = doc.splitTextToSize(`${breakdown.groups.map((g) => g.qty).join(' + ')} = ${breakdown.total} kolam`, colW);
+  doc.text(sumLines, lastX + 1.5, lastBottom + 5);
 
   // Daftar order
   doc.addPage();
