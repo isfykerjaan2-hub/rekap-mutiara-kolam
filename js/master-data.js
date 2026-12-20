@@ -99,6 +99,7 @@ export const PROVINCE_ALIASES = {
   lampung: 'Lampung',
   riau: 'Riau',
   kepri: 'Kepulauan Riau',
+  'kepulauan riau': 'Kepulauan Riau',
   jambi: 'Jambi',
   bengkulu: 'Bengkulu',
   babel: 'Kepulauan Bangka Belitung',
@@ -170,6 +171,9 @@ export const CITY_TO_PROVINCE = {
   makassar: 'Sulawesi Selatan', manado: 'Sulawesi Utara', palu: 'Sulawesi Tengah', kendari: 'Sulawesi Tenggara',
   denpasar: 'Bali', badung: 'Bali', gianyar: 'Bali', tabanan: 'Bali', buleleng: 'Bali',
   mataram: 'Nusa Tenggara Barat', kupang: 'Nusa Tenggara Timur',
+  batam: 'Kepulauan Riau', tanjungpinang: 'Kepulauan Riau', simalungun: 'Sumatera Utara',
+  'toraja utara': 'Sulawesi Selatan', 'tana toraja': 'Sulawesi Selatan',
+  'palangka raya': 'Kalimantan Tengah', palangkaraya: 'Kalimantan Tengah', palangkayara: 'Kalimantan Tengah',
 };
 
 export function normalizePoolCode(rawCode) {

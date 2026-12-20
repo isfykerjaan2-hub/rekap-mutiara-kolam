@@ -92,11 +92,17 @@ function normalizePhone(raw) {
   return digits;
 }
 
+const CITY_DISPLAY = { palangkayara: 'Palangka Raya', palangkaraya: 'Palangka Raya', 'palangka raya': 'Palangka Raya' };
+
+function sortedAliases() {
+  return Object.entries(PROVINCE_ALIASES).sort((a, b) => b[0].length - a[0].length);
+}
+
 function normalizeProvince(raw) {
   if (!raw) return '';
   const cleaned = raw.replace(/[^\w\s]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
   if (PROVINCE_ALIASES[cleaned]) return PROVINCE_ALIASES[cleaned];
-  for (const [alias, official] of Object.entries(PROVINCE_ALIASES)) {
+  for (const [alias, official] of sortedAliases()) {
     if (cleaned === alias || cleaned.includes(alias)) return official;
   }
   return titleCase(raw.trim());
@@ -108,11 +114,11 @@ function inferProvinceFromText(text) {
   for (const [cityKey, prov] of Object.entries(CITY_TO_PROVINCE)) {
     const regex = new RegExp(`\\b${cityKey.replace(/\s+/g, '\\s+')}\\b`, 'i');
     if (regex.test(lower)) {
-      return { city: titleCase(cityKey), province: prov };
+      return { city: CITY_DISPLAY[cityKey] || titleCase(cityKey), province: prov, key: cityKey };
     }
   }
   // Cek alias provinsi langsung dalam teks
-  for (const [alias, prov] of Object.entries(PROVINCE_ALIASES)) {
+  for (const [alias, prov] of sortedAliases()) {
     if (alias.length >= 4) {
       const regex = new RegExp(`\\b${alias.replace(/\s+/g, '\\s+')}\\b`, 'i');
       if (regex.test(lower)) {
@@ -123,7 +129,7 @@ function inferProvinceFromText(text) {
   return { city: '', province: '' };
 }
 
-function extractAddressParts(lines, fullText) {
+function extractAddressParts(lines, fullText, nameLine = '') {
   let province = '';
   let city = '';
   let district = '';
@@ -186,7 +192,7 @@ function extractAddressParts(lines, fullText) {
       continue;
     }
 
-    const addrLabelMatch = line.match(/^(?:alamat\s*(?:lengkap)?|alamatnya)\s*[:;.]\s*(.*)$/i);
+    const addrLabelMatch = line.match(/^(?:alamat\s*(?:lengkap)?|alamatnya|d\/a|dialamatkan)(?:\s*[:;.]\s*|\s+|$)(.*)$/i);
     if (addrLabelMatch) {
       inAddressBlock = true;
       if (addrLabelMatch[1].trim()) {
@@ -196,7 +202,7 @@ function extractAddressParts(lines, fullText) {
     }
 
     if (inAddressBlock) {
-      if (stopAddressRegex.test(line)) {
+      if (stopAddressRegex.test(line) || /^(?:no(?:mor)?\s*)?(?:hp|telp|tlp|wa|cadangan)\b/i.test(line) || /(?:\+?62|0)[\s-]?8\d[\d\s-]{6,14}/.test(line)) {
         inAddressBlock = false;
       } else {
         streetLines.push(line);
@@ -204,23 +210,46 @@ function extractAddressParts(lines, fullText) {
     }
   }
 
+  // Tanpa label "Alamat": ambil baris di luar nama/HP/label/harga sebelum baris kolam
+  if (!streetLines.length) {
+    const phoneLike = /(?:\+?62|0)[\s-]?8\d[\d\s-]{6,14}/;
+    const labelLike = /^(?:an|a\.?\s?n\.?|atas\s+nama|nama|no(?:mor)?\s*(?:hp|telp|tlp|wa)|hp|telp|tlp|cadangan|prov(?:insi)?|kec(?:amatan)?|kab(?:upaten)?|kota|kel(?:urahan)?|ds\/kel|desa|rt|rw)\b\s*[:;]/i;
+    for (const raw of lines) {
+      const l = raw.trim();
+      if (!l) continue;
+      if (stopAddressRegex.test(l)) break;
+      if (l === nameLine || phoneLike.test(l) || labelLike.test(l)) continue;
+      if (/=|\bcod\b|\btf\b|^silahkan|^form|^wajib/i.test(l)) continue;
+      streetLines.push(l);
+    }
+  }
+
   let workingText = streetLines.join(', ').replace(/\s+/g, ' ').trim();
+
+  // Bersihkan kode pos, negara, dan penyebutan "Desa / Lembang"
+  workingText = workingText
+    .replace(/kode\s*pos\s*[:.]?\s*\d{5}/gi, ' ')
+    .replace(/[,\s]*\b\d{5}\b[\s.,]*$/, '')
+    .replace(/[,\s]+(?:id|indonesia)\s*[.,]?\s*$/i, '')
+    .replace(/\bdesa\s*\/\s*(?:lembang|nagari)\b/gi, 'Desa')
+    .replace(/[\s,.;-]+$/, '')
+    .trim();
 
   // Cek jika ada nama provinsi berdiri sendiri di akhir baris alamat (misal "Jawa Tengah")
   if (!province && workingText) {
-    for (const [alias, official] of Object.entries(PROVINCE_ALIASES)) {
-      if (alias.length < 4) continue;
-      const provTailRegex = new RegExp(`(?:,|\\s)+${alias.replace(/\s+/g, '\\s+')}\\s*$`, 'i');
+    for (const [alias, official] of sortedAliases()) {
+      if (alias.length < 3) continue;
+      const provTailRegex = new RegExp(`[,\\s-]+${alias.replace(/\s+/g, '\\s+')}\\s*$`, 'i');
       if (provTailRegex.test(workingText)) {
         province = official;
-        workingText = workingText.replace(provTailRegex, '').trim();
+        workingText = workingText.replace(provTailRegex, '').replace(/[\s,.;-]+$/, '').trim();
         break;
       }
     }
   }
 
   // Ekstrak inline Kabupaten / Kota dari teks alamat jika belum ada
-  const inlineCityMatch = workingText.match(/(?:,|\s|^)(?:kab(?:upaten)?\.?|kota)\s+([a-zA-Z\s/]+?)(?=[,.\n]|$|\s+(?:prov|kec|desa|ds|kel))/i);
+  const inlineCityMatch = workingText.match(/(?:,|\s|^)(?:kab(?:upaten)?(?:\.\s*|\s+)|kota\s+)([a-zA-Z\s/]+?)(?=[,.\n]|$|\s+(?:prov|kec|desa|ds|kel))/i);
   if (inlineCityMatch) {
     if (!city) {
       let rawCity = inlineCityMatch[1].trim();
@@ -234,7 +263,7 @@ function extractAddressParts(lines, fullText) {
   }
 
   // Ekstrak inline Kecamatan
-  const inlineKecMatch = workingText.match(/(?:,|\s|^)(?:kec(?:amatan)?\.?)\s+([a-zA-Z\s'-]+?)(?=[,.\n]|$|\s+(?:kab|kota|prov|desa|ds|kel))/i);
+  const inlineKecMatch = workingText.match(/(?:,|\s|^)(?:kec(?:amatan)?(?:\.\s*|\s+))([a-zA-Z\s'-]+?)(?=[,.\n]|$|\s+(?:kab|kota|prov|desa|ds|kel))/i);
   if (inlineKecMatch) {
     if (!district) {
       district = titleCase(inlineKecMatch[1].trim());
@@ -264,7 +293,12 @@ function extractAddressParts(lines, fullText) {
 
   const street = titleCase(workingText);
   const inferred = inferProvinceFromText(`${city} ${district} ${village} ${street} ${fullText}`);
-  if (!city && inferred.city) city = inferred.city;
+  if (!city && inferred.city) {
+    city = inferred.city;
+    if (district && inferred.key) {
+      district = district.replace(new RegExp(`\\s+${inferred.key.replace(/\s+/g, '\\s+')}$`, 'i'), '').trim();
+    }
+  }
   if (!province && inferred.province) province = inferred.province;
 
   const address = composeFullAddress({ street, village, district });
@@ -593,6 +627,7 @@ export function parseWhatsAppChat(rawChat, priceList = DEFAULT_POOL_PRICES) {
   let customer_name = '';
   let phone = '';
   let backupPhone = '';
+  let nameLine = '';
   let payment_method = 'COD';
   const extraNotes = [];
 
@@ -613,9 +648,12 @@ export function parseWhatsAppChat(rawChat, priceList = DEFAULT_POOL_PRICES) {
       }
     }
 
-    const nameMatch = line.match(/^nama\s*[:;]\s*(.*)$/i);
+    const nameMatch =
+      line.match(/^(?:nama(?:\s+lengkap)?|a\.?\s?n\.?|atas\s+nama)\s*[:;]\s*(.*)$/i) ||
+      line.match(/^nama\s+(\S.*)$/i);
     if (nameMatch && !customer_name) {
       customer_name = nameMatch[1].trim();
+      nameLine = line;
       continue;
     }
 
@@ -643,8 +681,10 @@ export function parseWhatsAppChat(rawChat, priceList = DEFAULT_POOL_PRICES) {
         if (!customer_name && i > 0) {
           for (let j = i - 1; j >= 0; j--) {
             const candidate = lines[j].trim();
-            if (candidate && !/^(wajib|silahkan|form|yang\s+h(?:a)?rus)/i.test(candidate)) {
+            const addressish = /^(?:d\/a|alamat|jl\.?|jalan|kec|kab|kota|desa|ds|kel|rt|rw|dukuh|dusun|perum|komplek)\b/i.test(candidate) || /\b(?:rt|rw)\s*\.?\s*\d/i.test(candidate);
+            if (candidate && !addressish && !/^(wajib|silahkan|form|yang\s+h(?:a)?rus)/i.test(candidate)) {
               customer_name = candidate;
+              nameLine = candidate;
               break;
             }
           }
@@ -653,12 +693,14 @@ export function parseWhatsAppChat(rawChat, priceList = DEFAULT_POOL_PRICES) {
     }
   }
 
+  customer_name = customer_name.replace(/[\s,;]+$/, '');
+
   if (backupPhone) {
     extraNotes.push(`No cadangan: ${backupPhone}`);
   }
 
   // 2. Alamat terpisah (Jalan/RT/RW, Kelurahan/Desa, Kecamatan, Kabupaten/Kota, Provinsi)
-  const { street, village, district, city, province, address } = extractAddressParts(lines, text);
+  const { street, village, district, city, province, address } = extractAddressParts(lines, text, nameLine);
 
   // 3. Kolam & Harga Poster
   const poolInfo = extractPools(lines, text, priceMap);
