@@ -313,6 +313,13 @@ function extractPools(lines, fullText, priceMap) {
   const items = [];
   let explicitWholeQty = 0;
 
+  // Abaikan bagian "Ceklist Kelengkapan Paket" (hanya rekap isi paket, bukan pesanan tambahan)
+  const checklistIdx = lines.findIndex((l) => /ce[kc]?k?\s*list|kelengkapan\s*paket|isi\s*paket/i.test(l));
+  if (checklistIdx >= 0) {
+    lines = lines.slice(0, checklistIdx);
+    fullText = lines.join('\n');
+  }
+
   // Cek baris seperti "6 kolam" atau "- PESANAN 2 KOLAM"
   const wholeQtyMatch = fullText.match(/(?:^|\n)\s*(?:-\s*)?(?:pesanan\s*)?(\d+)\s*kolam\b/im);
   if (wholeQtyMatch) {
@@ -388,7 +395,7 @@ export function detectShippingDiscount(text) {
   }
   if (
     /(?:diskon|potongan|subsidi|dipotong|potong)\s*(?:ongkir\s*)?50\s*%/i.test(s) ||
-    /ongkir\s*(?:di\s*)?(?:diskon|potong|subsidi)?\s*50\s*%/i.test(s) ||
+    /ongkir\s*(?:sudah\s*|telah\s*)?(?:di\s*)?(?:diskon|potong|dipotong|subsidi)?\s*50\s*%/i.test(s) ||
     /ongkir\s*(?:setengah|1\s*\/\s*2|½)|(?:setengah|1\s*\/\s*2)\s*ongkir/i.test(s)
   ) {
     return { type: 'discount_50', amount: 0 };
