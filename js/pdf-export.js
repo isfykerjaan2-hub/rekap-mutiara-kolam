@@ -25,6 +25,16 @@ async function ensureLibs() {
   }
 }
 
+// Desa/Kelurahan/Jalan, Kecamatan, Kota/Kabupaten, Provinsi
+export function fullAddress(o) {
+  const parts = [];
+  for (const raw of [o.address, o.city, o.province]) {
+    const v = String(raw || '').trim().replace(/[\s,]+$/, '');
+    if (v && !parts.join(', ').toLowerCase().endsWith(v.toLowerCase())) parts.push(v);
+  }
+  return parts.join(', ');
+}
+
 export function buildReportTitle({ year, month, adminLabel, range }) {
   const who = adminLabel ? adminLabel.replace(/\s*[—–]\s*/g, ' - ').toUpperCase() : 'SEMUA ADMIN';
   let scope = 'SEPANJANG WAKTU';
@@ -136,13 +146,13 @@ export async function exportReportPdf(orders, { year, month, adminLabel, payment
   doc.text('DAFTAR ORDER', margin, 14);
   const showAdmin = !adminLabel;
   const sorted = keepOrder ? orders : [...orders].sort((a, b) => String(a.order_date).localeCompare(String(b.order_date)));
-  const head = ['Tanggal', ...(showAdmin ? ['Admin'] : []), 'Nama', 'No. HP', 'Kota', 'Kolam', 'Jml', 'Harga Kolam', 'Ongkir', 'Subsidi', 'Total', 'Bayar'];
+  const head = ['Tanggal', ...(showAdmin ? ['Admin'] : []), 'Nama', 'No. HP', 'Alamat', 'Kolam', 'Jml', 'Harga Kolam', 'Ongkir', 'Subsidi', 'Total', 'Bayar'];
   const body = sorted.map((o) => {
     const a = o.admins || adminMap.get(o.admin_id);
     return [
       formatSheetDate(o.order_date),
       ...(showAdmin ? [a ? (a.name || a.code) : ''] : []),
-      o.customer_name || '', o.phone || '', o.city || '', o.pool_spec || '', o.pool_qty || 0,
+      o.customer_name || '', o.phone || '', fullAddress(o), o.pool_spec || '', o.pool_qty || 0,
       formatRupiah(o.pool_price), formatRupiah(o.shipping_paid), formatRupiah(o.shipping_subsidy), formatRupiah(o.total_cost),
       o.payment_method || '',
     ];
@@ -155,6 +165,7 @@ export async function exportReportPdf(orders, { year, month, adminLabel, payment
     theme: 'striped',
     styles: { fontSize: 7.5, cellPadding: 1.4 },
     headStyles: { fillColor: [20, 108, 67] },
+    columnStyles: { [head.indexOf('Alamat')]: { cellWidth: 62 } },
   });
 
   const total = doc.getNumberOfPages();

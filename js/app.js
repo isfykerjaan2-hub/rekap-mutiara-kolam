@@ -2,7 +2,7 @@ import { formatRupiah, formatSheetDate, getTodayIsoDate } from './config.js';
 import { DEFAULT_POOL_PRICES, INDONESIA_PROVINCES, SAMPLE_CHATS } from './master-data.js';
 import { calculatePeriodSummary, calculateSubsidy } from './calculator.js';
 import { composeFullAddress, parseWhatsAppChat } from './wa-parser.js';
-import { exportOrdersToExcelFiles } from './excel-export.js';
+import { exportOrdersToExcel } from './excel-export.js';
 import { sortOrders } from './table-sort.js';
 import { exportReportPdf } from './pdf-export.js';
 import { breakdownToText, buildPoolBreakdown } from './pool-detail.js';
@@ -926,8 +926,15 @@ function bindEvents() {
     btn.disabled = true;
     btn.textContent = 'Menyiapkan Excel...';
     try {
-      const files = await exportOrdersToExcelFiles(filtered, adminMap);
-      showToast(`Berhasil mengunduh ${files.length} file Excel: ${files.join(', ')}`, 'success');
+      const adminSel = $('filter-admin');
+      const name = await exportOrdersToExcel(filtered, adminMap, {
+        year: $('filter-year').value,
+        month: $('filter-month').value,
+        adminLabel: adminSel.value === 'all' ? '' : adminSel.options[adminSel.selectedIndex].textContent.trim(),
+        range: dateRange(),
+        keepOrder: Boolean($('toggle-sort').checked && state.sort),
+      });
+      showToast(`Berhasil mengunduh ${name}`, 'success');
     } catch (err) {
       showToast(`Gagal export Excel: ${err.message}`, 'error');
     } finally {
