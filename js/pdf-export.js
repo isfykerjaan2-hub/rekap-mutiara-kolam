@@ -25,20 +25,25 @@ async function ensureLibs() {
   }
 }
 
-export function buildReportTitle({ year, month, adminLabel }) {
+export function buildReportTitle({ year, month, adminLabel, range }) {
   const who = adminLabel ? adminLabel.replace(/\s*[—–]\s*/g, ' - ').toUpperCase() : 'SEMUA ADMIN';
   let scope = 'SEPANJANG WAKTU';
-  if (year !== 'all' && month !== 'all') scope = `BULAN ${MONTHS[Number(month) - 1]} ${year}`;
+  const day = (d) => formatSheetDate(d).toUpperCase();
+  if (range) {
+    if (range.from && range.to) scope = `PERIODE ${day(range.from)} - ${day(range.to)}`;
+    else if (range.from) scope = `SEJAK ${day(range.from)}`;
+    else if (range.to) scope = `SAMPAI ${day(range.to)}`;
+  } else if (year !== 'all' && month !== 'all') scope = `BULAN ${MONTHS[Number(month) - 1]} ${year}`;
   else if (year !== 'all') scope = `TAHUN ${year}`;
   else if (month !== 'all') scope = `BULAN ${MONTHS[Number(month) - 1]} (SEMUA TAHUN)`;
   return `LAPORAN PENJUALAN ${who} ${scope}`;
 }
 
-export async function exportReportPdf(orders, { year, month, adminLabel, paymentLabel, search, adminMap }) {
+export async function exportReportPdf(orders, { year, month, adminLabel, paymentLabel, search, adminMap, range, keepOrder }) {
   await ensureLibs();
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-  const title = buildReportTitle({ year, month, adminLabel });
+  const title = buildReportTitle({ year, month, adminLabel, range });
   const sum = calculatePeriodSummary(orders);
   const breakdown = buildPoolBreakdown(orders);
   const pageW = doc.internal.pageSize.getWidth();
@@ -46,6 +51,7 @@ export async function exportReportPdf(orders, { year, month, adminLabel, payment
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(15);
+  if (doc.getTextWidth(title) > pageW - margin * 2) doc.setFontSize(12);
   doc.text(title, margin, 16);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
@@ -129,14 +135,14 @@ export async function exportReportPdf(orders, { year, month, adminLabel, payment
   doc.setFontSize(11);
   doc.text('DAFTAR ORDER', margin, 14);
   const showAdmin = !adminLabel;
-  const sorted = [...orders].sort((a, b) => String(a.order_date).localeCompare(String(b.order_date)));
-  const head = ['Tanggal', ...(showAdmin ? ['Admin'] : []), 'Nama', 'Kota', 'Kolam', 'Jml', 'Harga Kolam', 'Ongkir', 'Subsidi', 'Total', 'Bayar'];
+  const sorted = keepOrder ? orders : [...orders].sort((a, b) => String(a.order_date).localeCompare(String(b.order_date)));
+  const head = ['Tanggal', ...(showAdmin ? ['Admin'] : []), 'Nama', 'No. HP', 'Kota', 'Kolam', 'Jml', 'Harga Kolam', 'Ongkir', 'Subsidi', 'Total', 'Bayar'];
   const body = sorted.map((o) => {
     const a = o.admins || adminMap.get(o.admin_id);
     return [
       formatSheetDate(o.order_date),
       ...(showAdmin ? [a ? (a.name || a.code) : ''] : []),
-      o.customer_name || '', o.city || '', o.pool_spec || '', o.pool_qty || 0,
+      o.customer_name || '', o.phone || '', o.city || '', o.pool_spec || '', o.pool_qty || 0,
       formatRupiah(o.pool_price), formatRupiah(o.shipping_paid), formatRupiah(o.shipping_subsidy), formatRupiah(o.total_cost),
       o.payment_method || '',
     ];

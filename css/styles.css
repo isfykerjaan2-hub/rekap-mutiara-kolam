@@ -715,3 +715,16 @@ textarea { resize: vertical; }
 .pool-group-title { font-weight: 700; padding: 6px 0; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
 .pool-row { display: flex; justify-content: space-between; padding: 3px 8px; font-variant-numeric: tabular-nums; }
 .pool-check { margin-top: 8px; font-weight: 700; }
+
+/* Mode rentang tanggal & sortir */
+.mode-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 12px; }
+.mode-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.mode-toggle input { width: 16px; height: 16px; margin: 0; }
+.desktop-only-toggle { display: none; }
+@media (min-width: 900px) { .desktop-only-toggle { display: inline-flex; } }
+.mode-hint { font-size: 12px; opacity: .7; }
+.date-range { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.rekap-table.sortable th[data-sort] { cursor: pointer; user-select: none; }
+.rekap-table.sortable th[data-sort]::after { content: ' \2195'; opacity: .35; }
+.rekap-table.sortable th[aria-sort="ascending"]::after { content: ' \25B2'; opacity: 1; }
+.rekap-table.sortable th[aria-sort="descending"]::after { content: ' \25BC'; opacity: 1; }

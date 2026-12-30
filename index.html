@@ -323,6 +323,22 @@
               </div>
             </div>
 
+            <div class="mode-bar">
+              <label class="mode-toggle"><input type="checkbox" id="toggle-date-range" /> Rentang tanggal custom</label>
+              <label class="mode-toggle desktop-only-toggle"><input type="checkbox" id="toggle-sort" /> Sortir kolom</label>
+              <span id="sort-hint" class="mode-hint hidden">Klik judul kolom untuk mengurutkan, klik lagi dibalik, klik ketiga kembali normal.</span>
+            </div>
+            <div id="date-range-fields" class="date-range hidden">
+              <div class="form-group">
+                <label for="filter-date-from">Dari tanggal</label>
+                <input type="date" id="filter-date-from" />
+              </div>
+              <div class="form-group">
+                <label for="filter-date-to">Sampai tanggal</label>
+                <input type="date" id="filter-date-to" />
+              </div>
+            </div>
+
             <div class="export-bar">
               <div class="export-info">
                 <span id="order-count-label">0 order</span> ditampilkan
@@ -369,21 +385,21 @@
               <table class="rekap-table" id="rekap-table">
                 <thead>
                   <tr>
-                    <th>Tanggal Order</th>
-                    <th>Admin</th>
-                    <th>Nama</th>
-                    <th>Nomor HP</th>
-                    <th>Provinsi</th>
-                    <th>Kota/Kabupaten</th>
-                    <th>Alamat</th>
-                    <th>Kolam Diorder</th>
-                    <th class="num">Jumlah</th>
-                    <th class="num">Harga Kolam</th>
-                    <th class="num">Ongkir</th>
-                    <th class="num">Total Biaya</th>
-                    <th>Pembayaran</th>
-                    <th class="num">Subsidi</th>
-                    <th>Keterangan</th>
+                    <th data-sort="order_date">Tanggal Order</th>
+                    <th data-sort="admin">Admin</th>
+                    <th data-sort="customer_name">Nama</th>
+                    <th data-sort="phone">Nomor HP</th>
+                    <th data-sort="province">Provinsi</th>
+                    <th data-sort="city">Kota/Kabupaten</th>
+                    <th data-sort="address">Alamat</th>
+                    <th data-sort="pool_spec">Kolam Diorder</th>
+                    <th class="num" data-sort="pool_qty">Jumlah</th>
+                    <th class="num" data-sort="pool_price">Harga Kolam</th>
+                    <th class="num" data-sort="shipping_paid">Ongkir</th>
+                    <th class="num" data-sort="total_cost">Total Biaya</th>
+                    <th data-sort="payment_method">Pembayaran</th>
+                    <th class="num" data-sort="shipping_subsidy">Subsidi</th>
+                    <th data-sort="notes">Keterangan</th>
                     <th>Aksi</th>
                   </tr>
                 </thead>

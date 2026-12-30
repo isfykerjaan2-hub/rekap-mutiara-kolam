@@ -123,19 +123,19 @@ export async function insertOrder(payload) {
   if (error) throw error;
 }
 
-export async function fetchOrders({ year, month, adminId } = {}) {
+export async function fetchOrders({ year, month, adminId, range } = {}) {
   // Supabase membatasi 1000 baris per request, jadi ambil per halaman sampai habis.
   const PAGE = 1000;
   const all = [];
   for (let from = 0; ; from += PAGE) {
-    const rows = await fetchOrdersPage({ year, month, adminId }, from, from + PAGE - 1);
+    const rows = await fetchOrdersPage({ year, month, adminId, range }, from, from + PAGE - 1);
     all.push(...rows);
     if (rows.length < PAGE) break;
   }
   return all;
 }
 
-async function fetchOrdersPage({ year, month, adminId }, from, to) {
+async function fetchOrdersPage({ year, month, adminId, range }, from, to) {
   const sb = getSupabaseClient();
   let query = sb
     .from('orders')
@@ -152,7 +152,11 @@ async function fetchOrdersPage({ year, month, adminId }, from, to) {
     .order('id', { ascending: true })
     .range(from, to);
 
-  if (year && year !== 'all') {
+  if (range) {
+    // Rentang custom menggantikan filter Tahun/Bulan
+    if (range.from) query = query.gte('order_date', range.from);
+    if (range.to) query = query.lte('order_date', range.to);
+  } else if (year && year !== 'all') {
     const startMonth = month && month !== 'all' ? month : '01';
     const endMonth = month && month !== 'all' ? month : '12';
     const lastDay = new Date(Number(year), Number(endMonth), 0).getDate();
