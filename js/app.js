@@ -3,6 +3,7 @@ import { DEFAULT_POOL_PRICES, INDONESIA_PROVINCES, SAMPLE_CHATS } from './master
 import { calculatePeriodSummary, calculateSubsidy } from './calculator.js';
 import { composeFullAddress, parseWhatsAppChat } from './wa-parser.js';
 import { exportOrdersToExcelFiles } from './excel-export.js';
+import { sortOrders } from './table-sort.js';
 import { exportReportPdf } from './pdf-export.js';
 import { breakdownToText, buildPoolBreakdown } from './pool-detail.js';
 import { buildCustomers, searchCustomers } from './customers.js';
@@ -27,6 +28,7 @@ import {
 
 const state = {
   session: null,
+  sort: null,
   admins: [],
   allAdmins: [],
   poolPrices: [...DEFAULT_POOL_PRICES],
@@ -297,7 +299,7 @@ function getFilteredOrders() {
   const paymentFilter = $('filter-payment').value;
   const search = $('filter-search').value.trim().toLowerCase();
 
-  return state.orders.filter((o) => {
+  const rows = state.orders.filter((o) => {
     if (paymentFilter !== 'all' && o.payment_method !== paymentFilter) return false;
     if (search) {
       const hay = [
@@ -316,6 +318,39 @@ function getFilteredOrders() {
     }
     return true;
   });
+  const sort = $('toggle-sort').checked ? state.sort : null;
+  return sort ? sortOrders(rows, sort.key, sort.dir) : rows;
+}
+
+function dateRange() {
+  if (!$('toggle-date-range').checked) return null;
+  let from = $('filter-date-from').value;
+  let to = $('filter-date-to').value;
+  if (from && to && from > to) [from, to] = [to, from];
+  return { from, to };
+}
+
+function updateSortHeaders() {
+  const on = $('toggle-sort').checked;
+  $('rekap-table').classList.toggle('sortable', on);
+  $('sort-hint').classList.toggle('hidden', !on);
+  document.querySelectorAll('#rekap-table th[data-sort]').forEach((th) => {
+    const active = on && state.sort?.key === th.dataset.sort;
+    if (active) th.setAttribute('aria-sort', state.sort.dir === 'asc' ? 'ascending' : 'descending');
+    else th.removeAttribute('aria-sort');
+    if (on) th.tabIndex = 0;
+    else th.removeAttribute('tabindex');
+  });
+}
+
+function cycleSort(th) {
+  if (!th || !$('toggle-sort').checked) return;
+  const key = th.dataset.sort;
+  if (state.sort?.key !== key) state.sort = { key, dir: 'asc' };
+  else if (state.sort.dir === 'asc') state.sort = { key, dir: 'desc' };
+  else state.sort = null;
+  updateSortHeaders();
+  renderRekapView();
 }
 
 function renderRekapView() {
@@ -608,7 +643,7 @@ async function loadOrdersFromCloud() {
     const year = $('filter-year').value;
     const month = $('filter-month').value;
     const adminId = $('filter-admin').value;
-    state.orders = await fetchOrders({ year, month, adminId });
+    state.orders = await fetchOrders({ year, month, adminId, range: dateRange() });
     renderRekapView();
   } catch (err) {
     showToast(`Gagal memuat order: ${err.message}`, 'error');
@@ -852,6 +887,30 @@ function bindEvents() {
     $(id).addEventListener('change', loadOrdersFromCloud);
   });
   $('filter-payment').addEventListener('change', renderRekapView);
+
+  // Mode rentang tanggal custom (default mati: pakai Tahun/Bulan)
+  $('toggle-date-range').addEventListener('change', (e) => {
+    const on = e.target.checked;
+    $('date-range-fields').classList.toggle('hidden', !on);
+    $('filter-year').disabled = on;
+    $('filter-month').disabled = on;
+    loadOrdersFromCloud();
+  });
+  ['filter-date-from', 'filter-date-to'].forEach((id) => $(id).addEventListener('change', loadOrdersFromCloud));
+
+  // Mode sortir kolom
+  $('toggle-sort').addEventListener('change', () => {
+    state.sort = null;
+    updateSortHeaders();
+    renderRekapView();
+  });
+  const thead = document.querySelector('#rekap-table thead');
+  thead.addEventListener('click', (e) => cycleSort(e.target.closest('th[data-sort]')));
+  thead.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    cycleSort(e.target.closest('th[data-sort]'));
+  });
   $('filter-search').addEventListener('input', renderRekapView);
   $('btn-refresh-orders').addEventListener('click', loadOrdersFromCloud);
 
@@ -897,6 +956,8 @@ function bindEvents() {
         adminLabel: adminId === 'all' ? '' : adminSel.options[adminSel.selectedIndex].textContent.trim(),
         paymentLabel: payment === 'all' ? '' : payment,
         search: $('filter-search').value.trim(),
+        range: dateRange(),
+        keepOrder: Boolean($('toggle-sort').checked && state.sort),
         adminMap: new Map((state.allAdmins.length ? state.allAdmins : state.admins).map((a) => [a.id, a])),
       });
       showToast(`PDF diunduh: ${name}`, 'success');
